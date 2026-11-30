@@ -1,8 +1,8 @@
 <section class="panel prose">
-  <h2>Perfis identificados nos clusters ({{ cluster_result.algorithm_name }} · K = {{ cluster_result.k }})</h2>
+  <h2>Perfis identificados · {{ cluster_result.algorithm_name }} · {{ cluster_result.configuration }}</h2>
   <p>
     Cada cartão abaixo sintetiza um agrupamento encontrado no espaço padronizado das sete variáveis
-    (<strong>Pontos, Rebotes, Assistências, STL, BLK, PF e FG3M</strong>). Os grupos são ordenados de forma determinística pela média de pontuação para facilitar a comparação entre valores de $K$ e entre algoritmos.
+    (<strong>Pontos, Rebotes, Assistências, STL, BLK, PF e FG3M</strong>). Os grupos são numerados pela média de pontuação decrescente. Essa ordem facilita a leitura, mas não estabelece correspondência entre ajustes.
   </p>
 
   <div class="cluster-banner-list">
@@ -28,9 +28,9 @@
 </section>
 
 <section class="panel prose">
-  <h2>Destaques obrigatórios por padrão de desempenho</h2>
+  <h2>Destaques por padrão de desempenho</h2>
   <p>
-    Conforme exigido no enunciado, identificamos automaticamente qual cluster lidera cada dimensão tática fundamental do basquete e qual grupo apresenta comportamento intermediário (equilibrado) nas variáveis analisadas:
+    Identificamos os maiores valores médios entre os grupos reais. O mesmo grupo pode liderar mais de uma variável. “Equilibrado” indica apenas o centro mais próximo da média global e não uma garantia de equilíbrio tático ou de homogeneidade entre seus integrantes. Ruído é excluído desses destaques.
   </p>
   <div class="note-grid two">
     {% for item in cluster_result.highlights %}
@@ -39,13 +39,15 @@
         <p>
           <strong>{{ item.cluster_name }}</strong> ({{ item.count }} {{ 'equipes' if is_team_profile else 'partidas' }}) ·
           {% if item.key == 'equilibrado' %}
-            Distância média do centroide à média global: <strong>{{ item.mean_value|fmt }}</strong> {{ item.unit }} (média de {{ item.median_value|fmt }} pontos/jogo).
+            Proximidade à média global: <strong>{{ item.mean_value|fmt }}</strong> {{ item.unit }} (média de {{ item.median_value|fmt }} pontos/jogo).
           {% else %}
             Média de <strong>{{ item.mean_value|fmt }} {{ item.unit }}</strong> (mediana {{ item.median_value|fmt }}; Z-score médio do centroide: {{ item.z_value|fmt }}).
           {% endif %}
         </p>
-        <p class="small-copy">{{ item.description }}</p>
       </article>
     {% endfor %}
+    {% if not cluster_result.highlights %}
+      <p>Nenhum cluster real foi encontrado. Todos os registros foram classificados como ruído; não há grupo para destacar.</p>
+    {% endif %}
   </div>
 </section>

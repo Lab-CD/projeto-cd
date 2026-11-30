@@ -38,12 +38,27 @@ Use os filtros de equipe, variável, método ou medida e clique em **Atualizar a
 | `/qualidade` | Ausências, inconsistências e detectores de outliers |
 | `/descritiva` | Medidas, boxplot, histograma com KDE e jogos extremos |
 | `/comparacao` | Gráficos de barras, CV, IQR e assimetria |
+| `/projeto-2` | Entrada do **Projeto 2**, com links para as três partes |
 | `/clustering` | **Projeto 2 (Parte 1):** K-Means ($K = 2, 3, 4$), 6 perfis de clusters, 7 gráficos obrigatórios, Silhouette Score e teoria |
 | `/algoritmos` | **Projeto 2 (Parte 2):** Hierarchical, DBSCAN, GMM, Spectral e K-Means comparados + teoria matemática dos 5 algoritmos |
-| `/liga` | **Projeto 2 (Parte 3):** Clustering de todos os 30 times da NBA (e 2.238 partidas) + respostas às 6 questões norteadoras |
+| `/liga` | **Projeto 2 (Parte 3):** Clustering das 30 equipes por médias na temporada ou dos 2.238 registros time-partida + respostas às 6 questões norteadoras |
 | `/relatorio` | Análise completa, interpretação, métodos e conclusões |
 
 A página **Relatório completo** reúne as explicações e a interpretação dos resultados. Os caminhos antigos `/sintese` e `/metodologia` redirecionam para suas seções nessa página.
+
+Os links **Projeto 1** e **Projeto 2** na navegação separam os trabalhos. O Projeto 1 corresponde à análise descritiva até `9e6148c` (`fix(schema)`); suas rotas e cálculos são preservados.
+
+### Projeto 2: decisões metodológicas
+
+- Os cinco modelos usam as sete variáveis padronizadas por `StandardScaler`, ajustado no recorte ativo. PCA é apenas uma projeção visual.
+- K-Means, Ward, GMM e Spectral são comparados com K = 2, 3 e 4. K-Means usa `init='k-means++'`, `n_init=10` e `random_state=42`.
+- **DBSCAN não recebe K.** Escolha `eps` e `min_samples`; a comparação varia os raios 1,60, 1,85 e 2,20 e inclui o raio informado. A quantidade de grupos é um resultado do algoritmo.
+- Silhouette, Davies-Bouldin e Calinski-Harabasz excluem ruído do DBSCAN. Se houver menos de dois grupos reais, são exibidos como indisponíveis. A recomendação geral compara configurações com cobertura integral; resultados com coberturas diferentes precisam ser interpretados separadamente.
+- Na visão de equipes, as médias usam partidas completas nas sete variáveis, antes de padronizar entre equipes. Cada equipe tem peso igual. O gráfico temporal mostra médias mensais das equipes de cada grupo, mantendo a classificação da temporada fixa.
+- Dados ausentes ou inválidos são excluídos conjuntamente, sem imputação. Zeros e extremos válidos permanecem. A mesma auditoria de qualidade é aplicada ao recorte do grupo e à liga.
+- Perfis e conclusões são calculados a partir do modelo ativo. O grupo mais próximo da média é apenas relativamente equilibrado; contagens de faltas, roubos e tocos não bastam para afirmar eficiência defensiva. GMM inclui BIC, AIC e probabilidades de pertencimento.
+- Nas Partes 2 e 3, a aba **Resultados dos 5 algoritmos** compara as classificações de cada observação lado a lado, as médias e os integrantes dos grupos e os seis destaques de desempenho. Quatro métodos usam o K escolhido; o DBSCAN usa os parâmetros de densidade escolhidos. Os cinco gráficos compartilham os mesmos pontos PCA e limites dos eixos.
+- Nessa aba, cores e letras são pareadas com o K-Means por interseção máxima de integrantes, com correspondência individual entre grupos. Esse pareamento facilita a leitura, sem pressupor grupos idênticos. O ARI compara as partições independentemente da numeração; exclui o ruído de cada par e informa a cobertura comum. Partições degeneradas ficam sem índice, e concordância não significa qualidade esportiva.
 
 ## 📊 Base e método
 
@@ -61,12 +76,24 @@ A fonte original, a data de coleta e a licença do CSV não foram informadas. O 
 | Caminho | Função |
 |---|---|
 | `analytics/` | Preparação, qualidade, estatísticas, detectores e gráficos |
-| `app/` | Rotas Flask, apresentação, templates e estilos |
+| `analytics/clustering.py` | Ajustes, métricas, resumos e comparação dos cinco algoritmos |
+| `analytics/clustering_comparison.py` | Comparação dos integrantes, pareamento dos grupos e concordância entre partições |
+| `analytics/clustering_service.py` | Recortes e cache dos modelos por aplicação e configuração |
+| `app/context.py` | Carregamento dos dados e contexto de filtros compartilhados |
+| `app/projects/project1.py` | Apresentação do Projeto 1: análise descritiva e qualidade dos dados |
+| `app/projects/project2.py` | Apresentação das três partes do Projeto 2 |
+| `app/routes.py` | Rotas, validação de filtros e catálogo de projetos (`PROJECTS`) |
+| `app/templates/components/` | Componentes de navegação e filtros |
+| `app/templates/report/partials/clustering_*.html` | Painel, gráficos, comparação, metodologia, questões e teoria compartilhados |
 | `config.py` | Equipes, caminho do CSV e parâmetros da análise |
 | `main.py` | Aplicação WSGI e execução local |
 | `tests/` | Testes dos dados, cálculos, rotas e inicialização |
 
 Os textos do relatório ficam em `app/templates/report/partials/`. Ao substituir o CSV, confira o esquema em `analytics/schema.py` e atualize os testes que verificam as 74 partidas por equipe.
+
+Para adicionar um projeto, implemente seu contexto em `app/projects/`, seus templates e registre as páginas em `PAGES` e `PROJECTS` em `app/routes.py`. A navegação e a sequência das páginas seguem esse catálogo; reaproveite as funções analíticas e os componentes existentes conforme o novo contexto.
+
+Os modelos são ajustados sob demanda e reutilizados ao trocar K, variável ou gráfico. O cache é limitado a 64 configurações por aplicação e é recriado ao reiniciar/recarregar os dados; não há resultados persistidos nem alteração do CSV. A primeira abertura de uma comparação calcula todos os modelos daquela população.
 
 ## ✅ Testar
 

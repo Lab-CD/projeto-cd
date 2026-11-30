@@ -1,86 +1,44 @@
 <section class="panel prose">
-  <h2>1. Gráficos de Dispersão — Scatter Plot e Projeção PCA 2D</h2>
-  <p>
-    O primeiro gráfico de dispersão cruza diretamente as duas variáveis selecionadas nos filtros
-    (<strong>{{ schema[variable].label }}</strong> no eixo horizontal e <strong>{{ schema[scatter_y].label }}</strong> no eixo vertical), destacando os <strong>centroides</strong> de cada cluster com marcadores em formato de diamante-estrela. O segundo gráfico projeta simultaneamente todas as 7 variáveis padronizadas nos dois primeiros Componentes Principais (PCA 2D), que retêm <strong>{{ (cluster_result.pca_variance[0] + cluster_result.pca_variance[1])|fmt }}%</strong> da variância total ({{ cluster_result.pca_variance[0]|fmt }}% no PC1 e {{ cluster_result.pca_variance[1]|fmt }}% no PC2).
-  </p>
+  <h2>Dispersão · Scatter Plot e PCA</h2>
+  <p>{{ schema[variable].label }} no eixo X e {{ schema[scatter_y].label }} no Y. As estrelas mostram as médias observadas dos grupos nas unidades originais. Use os seletores para explorar todas as sete variáveis.</p>
   <div class="chart">{{ scatter_chart }}</div>
+  <p>O PCA projeta as sete variáveis padronizadas em duas dimensões, preservando {{ (cluster_result.pca_variance[0] + cluster_result.pca_variance[1])|fmt }}% da variância. O agrupamento foi calculado nas sete dimensões. Sobreposição nesta projeção pode ocorrer mesmo quando os perfis diferem; a projeção não confirma sozinha a separação.</p>
   <div class="chart">{{ pca_chart }}</div>
-  <p class="chart-note">
-    <strong>Interpretação crítica:</strong> A separação dos centroides no plano bidimensional e no espaço PCA mostra como o algoritmo particiona o volume ofensivo e a dinâmica coletiva. Quando dois clusters se sobrepõem parcialmente em um par específico de variáveis (como {{ schema[variable].label|lower }} vs. {{ schema[scatter_y].label|lower }}), a separação real ocorre nas demais dimensões das 7 variáveis, como confirmado pelo PC1/PC2 e pelo Radar Chart abaixo.
-  </p>
 </section>
-
 <section class="panel prose">
-  <h2>2. BoxPlot por cluster (Integrado à Estatística Descritiva)</h2>
-  <p>
-    Este <strong>BoxPlot estratificado por cluster</strong> conecta a descoberta de padrões (Projeto 2) aos conceitos da estatística descritiva univariada (Projeto 1) para a variável selecionada (<strong>{{ schema[variable].label }}</strong>). Cada caixa exibe $Q_1$, mediana, $Q_3$, média aritmética (diamante), moda(s) ($\times$), bigodes observados, limites teóricos ($Q_1 - 1,5 \times \text{IQR}$ e $Q_3 + 1,5 \times \text{IQR}$) e eventuais outliers internos ao cluster.
-  </p>
+  <h2>BoxPlot por cluster</h2>
+  <p>{{ schema[variable].label }}: quartis, mediana, média, modas, IQR, bigodes e extremos de cada grupo. Quartis usam interpolação linear; extremos ficam além de Q1 − 1,5 × IQR ou Q3 + 1,5 × IQR. Compare a dispersão e a diferença entre média e mediana.</p>
   <div class="chart">{{ boxplot_chart }}</div>
-  <p class="chart-note">
-    <strong>Interpretação crítica:</strong> Comparar a mediana, a largura da caixa ($\text{IQR} = Q_3 - Q_1$) e a distância entre média e mediana dentro de cada cluster permite verificar se a formação dos grupos reduziu a dispersão interna em relação à série global sem agrupamento.
-  </p>
 </section>
-
 <section class="panel prose">
-  <h2>3. Radar Chart — Perfil estatístico multivariado dos clusters</h2>
-  <p>
-    O <strong>Radar Chart</strong> compara simultaneamente os centroides padronizados (em Z-score) de todos os clusters nas 7 variáveis do estudo (<code>PTS</code>, <code>REB</code>, <code>AST</code>, <code>STL</code>, <code>BLK</code>, <code>PF</code> e <code>FG3M</code>). A linha pontilhada circular ($Z = 0$) representa a média global do recorte: vértices para fora do círculo indicam desempenho acima da média; vértices para dentro indicam valores abaixo da média.
-  </p>
+  <h2>Radar Chart · Perfil estatístico dos clusters</h2>
+  <p>As sete médias em Z-score. Zero é a média do recorte; valores positivos ficam acima e negativos abaixo. O eixo radial foi deslocado uniformemente para representar valores negativos e seus rótulos mantêm os Z-scores originais. Um pico em PF significa mais faltas, sem implicar melhor defesa.</p>
   <div class="chart">{{ radar_chart }}</div>
-  <p class="chart-note">
-    <strong>Interpretação crítica:</strong> O formato do polígono revela a assinatura tática de cada cluster: grupos com expansão simultânea em <em>Pontos</em>, <em>Assistências</em> e <em>Cestas de três</em> caracterizam partidas de alta fluidez ofensiva e espaçamento; polígonos próximos ao círculo central $Z = 0$ identificam o cluster de características equilibradas; picos em <em>Rebotes</em>, <em>Tocos</em>, <em>Roubos</em> ou <em>Faltas</em> sinalizam jogos de forte imposição física e defensiva.
-  </p>
 </section>
-
 <section class="panel prose">
-  <h2>4. Histograma — Distribuição das observações por variável e cluster</h2>
-  <p>
-    O histograma sobreposto apresenta a distribuição de frequência de <strong>{{ schema[variable].label|lower }}</strong> ({{ schema[variable].unit }}) separada por cluster, permitindo avaliar a assimetria, a concentração modal e a faixa de transição entre os grupos.
-  </p>
+  <h2>Histograma · Distribuição por variável</h2>
+  <p>Distribuição de {{ schema[variable].label|lower }} por cluster com as mesmas faixas em todos os grupos. As alturas representam frequências absolutas e dependem também do tamanho do grupo.</p>
   <div class="chart">{{ histogram_chart }}</div>
 </section>
-
 <section class="panel prose">
-  <h2>5. Gráfico de linha — Evolução dos clusters ao longo da temporada</h2>
-  <p>
-    {% if is_team_profile %}
-      Na visão agregada das 30 equipes da NBA, o gráfico de linha ordena as franquias por cluster e por desempenho em <strong>{{ schema[variable].label|lower }}</strong>, evidenciando os degraus de transição entre os grupos táticos da liga.
-    {% else %}
-      O gráfico de linha acompanha cronologicamente cada partida da temporada (de {{ source.date_min|fmt }} a {{ source.date_max|fmt }}) para <strong>{{ schema[variable].label|lower }}</strong>, colorindo cada jogo de acordo com o cluster atribuído pelo algoritmo.
-    {% endif %}
-  </p>
+  <h2>Gráfico de linha · Evolução ao longo da temporada</h2>
+  {% if is_team_profile %}
+    <p>Média mensal de {{ schema[variable].label|lower }} para as equipes de cada cluster, com peso igual por equipe em cada mês. Os grupos são fixos, obtidos a partir das médias da temporada inteira; as linhas mostram a evolução do desempenho desses grupos, não migrações entre clusters nem previsões.</p>
+  {% else %}
+    <p>Cada linha acompanha uma equipe por data; cada marcador recebe a cor do cluster daquela partida. Os modelos usam o período inteiro e não representam uma previsão de desempenho futuro.</p>
+  {% endif %}
   <div class="chart">{{ timeline_chart }}</div>
-  <p class="chart-note">
-    <strong>Interpretação crítica:</strong>
-    {% if is_team_profile %}
-      A trajetória ordenada permite visualizar a continuidade do desempenho entre equipes do mesmo grupo e o salto de patamar entre clusters distintos.
-    {% else %}
-      A alternância de cores ao longo do calendário mostra se os padrões de alto desempenho ofensivo, equilíbrio ou desgaste físico ocorrem em sequências temporais (<em>streaks</em>) ou se distribuem ao longo dos meses conforme o adversário e o mando de quadra.
-    {% endif %}
-  </p>
 </section>
-
 <section class="panel prose">
-  <h2>6. Gráfico de quantidade de {{ 'equipes' if is_team_profile else 'jogos' }} por cluster (Barras)</h2>
-  <p>
-    O gráfico de barras quantifica o tamanho de cada agrupamento formado por <strong>{{ cluster_result.algorithm_name }}</strong> ($K = {{ cluster_result.k }}$), permitindo verificar se a partição é balanceada ou se há um grupo majoritário acompanhado de grupos especializados/atípicos.
-  </p>
+  <h2>Barras · Quantidade de {{ 'equipes' if is_team_profile else 'jogos' }} por cluster</h2>
+  <p>Tamanho dos grupos e eventual ruído. Na visão de partidas, cada registro representa um time em um jogo, e não necessariamente um confronto distinto.</p>
   <div class="chart">{{ counts_bar_chart }}</div>
 </section>
-
 <section class="panel prose">
-  <h2>7. Gráfico de comparação entre K = 2, K = 3 e K = 4 (Silhouette Score)</h2>
-  <p>
-    Para fundamentar a escolha da quantidade ideal de grupos, avaliamos o <strong>Silhouette Score</strong> médio em $K = 2$, $K = 3$ e $K = 4$ utilizando a mesma matriz padronizada. O coeficiente varia em $[-1, +1]$ e compara a distância média intra-cluster $a(i)$ com a menor distância média ao cluster vizinho mais próximo $b(i)$: $s(i) = \frac{b(i) - a(i)}{\max\{a(i), b(i)\}}$.
-  </p>
+  <h2>{{ 'Comparação dos raios eps do DBSCAN' if cluster_result.algorithm == 'dbscan' else 'Comparação entre K = 2, K = 3 e K = 4' }}</h2>
+  <p>Silhouette Score = média de s(i), onde s(i) = [b(i) − a(i)] / max(a(i), b(i)). a(i) é a distância média ao próprio grupo e b(i) é a menor distância média a outro grupo. O índice varia de −1 a 1; quanto maior, melhor a separação observada. Observações em grupos unitários recebem zero.</p>
   <div class="chart">{{ k_comparison_chart }}</div>
-  <div class="callout compact">
-    <strong>Conclusão quantitativa e justificativa da escolha de K ({{ cluster_result.algorithm_name }}):</strong>
-    <p>
-      Entre as configurações testadas ($K \in \{2, 3, 4\}$), o maior <strong>Silhouette Score</strong> foi obtido em
-      <strong>K = {{ k_eval.best_k }}</strong> (Silhouette = <strong>{{ k_eval.best_silhouette|fmt(4) }}</strong>).
-      Do ponto de vista estatístico, <strong>K = {{ k_eval.best_k }}</strong> maximiza a coesão interna e a separação entre grupos; do ponto de vista esportivo, recomendamos analisar em conjunto <strong>K = {{ k_eval.best_k }}</strong> (melhor separação geométrica global) e <strong>K = 3</strong> (que distingue de forma nítida os três arquétipos clássicos do basquete: jogos de alta produção ofensiva, jogos equilibrados e jogos de menor pontuação/maior disputa física).
-    </p>
-  </div>
+  {% if k_eval.best_configuration %}
+    <p>Maior índice válido para este método: <strong>{{ k_eval.best_configuration }}</strong> ({{ k_eval.best_silhouette|fmt(4) }}). Confira as coberturas e a justificativa na aba Comparação e conclusão.</p>
+  {% else %}<p>Índice indisponível: não há partição válida com pelo menos dois grupos reais para recomendar.</p>{% endif %}
 </section>

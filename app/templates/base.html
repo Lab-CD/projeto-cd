@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta
       name="description"
-      content="Relatório interativo de estatística descritiva: Chicago Bulls e Minnesota Timberwolves."
+      content="Estatística descritiva e clustering de equipes da NBA. Projetos 1 e 2 de Laboratório de Ciência de Dados."
     >
     <title>{{ page_title }} · Quadra em Dados</title>
     <link
@@ -25,11 +25,12 @@
     {% set nav_groups = [
       ('Conhecer a base', ['overview', 'dictionary', 'preparation']),
       ('Avaliar a qualidade', ['quality']),
-      ('Analisar (Projeto 1)', ['descriptive', 'comparison']),
-      ('Clustering (Projeto 2)', ['clustering_part1', 'clustering_part2', 'clustering_part3']),
+      ('Analisar', ['descriptive', 'comparison']),
       ('Concluir', ['full_report']),
+    ] if active_project == 'project1' else [
+      ('Projeto 2 · Clustering', ['project2', 'clustering_part1', 'clustering_part2', 'clustering_part3']),
     ] %}
-    {% set page_keys = pages.keys()|list %}
+    {% set page_keys = projects[active_project].pages|list %}
     {% set current_step = page_keys.index(page) + 1 %}
     {% set current = namespace(group='') %}
     {% for group_name, group_pages in nav_groups %}
@@ -46,6 +47,8 @@
       'k': k,
       'algoritmo': algorithm,
       'modo_liga': league_mode,
+      'eps': eps,
+      'min_samples': min_samples,
     } %}
 
     <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -69,7 +72,8 @@
       </a>
       <p class="sidebar-kicker">LABORATÓRIO DE CIÊNCIA DE DADOS</p>
 
-      <nav class="navigation">
+      {% include 'components/project_navigation.html' %}
+      <nav class="navigation" aria-label="Páginas do projeto">
         {% for group_name, group_pages in nav_groups %}
           <div class="nav-group">
             <p class="nav-group-title">{{ group_name }}</p>
@@ -89,11 +93,15 @@
 
       <div class="sidebar-bottom">
         <span class="status-dot"></span>
-        Análise univariada
+        {{ 'Análise univariada' if active_project == 'project1' else 'Descoberta de padrões' }}
         <p>
+          {% if page == 'clustering_part3' %}
+          Todas as {{ league_source.teams }} equipes da liga
+          {% else %}
           Chicago Bulls
           <br>
           Minnesota Timberwolves
+          {% endif %}
         </p>
         <span class="sidebar-period">{{ source.date_min|fmt }} — {{ source.date_max|fmt }}</span>
       </div>
@@ -102,7 +110,7 @@
     <div class="workspace">
       <header class="topbar">
         <span>
-          PROJETO 01
+          {{ projects[active_project].label|upper }}
           <span class="topbar-slash">/</span>
           RELATÓRIO INTERATIVO
         </span>
@@ -168,7 +176,7 @@
       </main>
 
       <footer class="footer">
-        <span>Quadra em Dados · Projeto de análise descritiva</span>
+        <span>Quadra em Dados · {{ projects[active_project].label }}</span>
         <a href="{{ url_for('report.full_report') }}">Relatório completo ↗</a>
         <span>
           Base SHA-256:

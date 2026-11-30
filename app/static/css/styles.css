@@ -1023,6 +1023,22 @@ summary {
   color: #416141;
 }
 
+.definition-list {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
+  gap: 6px 20px;
+  margin: 20px 0;
+}
+
+.definition-list dt {
+  font-weight: 600;
+}
+
+.definition-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .formula {
   font-family: Consolas, monospace;
   border: 1px solid #dce5d2;
@@ -2167,6 +2183,49 @@ summary {
 
 /* Cartões e banners de perfil de clusters (Projeto 2) */
 
+.project-switch {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.project-switch a {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 600;
+  color: #d9e7df;
+  text-decoration: none;
+}
+
+.project-switch a:hover {
+  color: white;
+  background: #28594c;
+}
+
+.project-switch a.active {
+  background: var(--green);
+  color: white;
+}
+
+.filter-field input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+
+.formula-grid code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .cluster-banner-list {
   display: grid;
   gap: 14px;
@@ -2214,5 +2273,28 @@ summary {
 
 .highlight-card h3 {
   margin-bottom: 6px;
+}
+
+.outcome-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+}
+
+.outcome-chart-card {
+  min-width: 0;
+  padding: 14px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.outcome-chart-card h3,
+.outcome-chart-card p {
+  padding-inline: 8px;
+}
+
+.comparison-controls {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
 }
 

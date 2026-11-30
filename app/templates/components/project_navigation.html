@@ -1,0 +1,7 @@
+<nav class="project-switch" aria-label="Projetos">
+  {% for key, project in projects.items() %}
+    <a href="{{ url_for('report.' ~ project.home, **filter_query) }}"
+       class="{{ 'active' if active_project == key else '' }}"
+       {% if active_project == key %}aria-current="true"{% endif %}>{{ project.label }}</a>
+  {% endfor %}
+</nav>

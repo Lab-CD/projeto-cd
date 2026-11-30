@@ -127,7 +127,7 @@ def build_cluster_scatter(cluster_result, x_variable, y_variable, is_team_profil
 
     return style_figure(
         figure,
-        f"Dispersão por cluster · {x_meta['label']} vs. {y_meta['label']} ({cluster_result['algorithm_name']}, K={cluster_result['k']})",
+        f"Dispersão por cluster · {x_meta['label']} vs. {y_meta['label']} ({cluster_result['algorithm_name']}, {cluster_result['configuration']})",
         f"{x_meta['label']} ({x_meta['unit']})",
         f"{y_meta['label']} ({y_meta['unit']})",
         440,
@@ -195,7 +195,7 @@ def build_cluster_pca_scatter(cluster_result, is_team_profile=False):
 
     return style_figure(
         figure,
-        f"Projeção multivariada (PCA 2D das 7 variáveis) · {cluster_result['algorithm_name']} (K={cluster_result['k']})",
+        f"Projeção multivariada (PCA 2D das 7 variáveis) · {cluster_result['algorithm_name']} ({cluster_result['configuration']})",
         f"Componente Principal 1 ({var1:.1f}% da variância)",
         f"Componente Principal 2 ({var2:.1f}% da variância)",
         430,
@@ -291,7 +291,7 @@ def build_cluster_boxplot(cluster_result, variable):
     )
     return style_figure(
         figure,
-        f"BoxPlot por cluster · {metadata['label']} ({cluster_result['algorithm_name']}, K={cluster_result['k']})",
+        f"BoxPlot por cluster · {metadata['label']} ({cluster_result['algorithm_name']}, {cluster_result['configuration']})",
         "Cluster",
         metadata["unit"],
         BOXPLOT_HEIGHT,
@@ -302,9 +302,15 @@ def build_cluster_radar(cluster_result):
     figure = go.Figure()
     labels = [SCHEMA[var]["label"] for var in VARIABLES]
     theta = labels + [labels[0]]
+    # Polar radii cannot faithfully represent negative Z-scores. Shift every
+    # radius by the same amount and label ticks with the original Z values.
+    values = [c["z_means"][v] for c in cluster_result["clusters"] for v in VARIABLES]
+    lower = min(-1, int(np.floor(min(values))))
+    upper = max(1, int(np.ceil(max(values))))
+    offset = -lower
 
     figure.add_trace(go.Scatterpolar(
-        r=[0.0] * len(theta),
+        r=[offset] * len(theta),
         theta=theta,
         mode="lines",
         name="Média global (Z = 0)",
@@ -319,7 +325,7 @@ def build_cluster_radar(cluster_result):
         raw_closed = raw_means + [raw_means[0]]
 
         figure.add_trace(go.Scatterpolar(
-            r=r_closed,
+            r=[z + offset for z in r_closed],
             theta=theta,
             mode="lines+markers",
             name=f"{summary['name']} (n={summary['count']})",
@@ -327,11 +333,11 @@ def build_cluster_radar(cluster_result):
             fillcolor=_hex_to_rgba(summary["color"], 0.16),
             line={"color": summary["color"], "width": 2.4},
             marker={"size": 7, "color": summary["color"]},
-            customdata=raw_closed,
+            customdata=np.column_stack([r_closed, raw_closed]),
             hovertemplate=(
                 "<b>%{theta}</b><br>"
-                "Z-score do centroide: %{r:.2f}<br>"
-                "Média na escala original: %{customdata:.2f}<extra>"
+                "Z-score médio: %{customdata[0]:.2f}<br>"
+                "Média na escala original: %{customdata[1]:.2f}<extra>"
                 + summary["name"]
                 + "</extra>"
             ),
@@ -343,6 +349,9 @@ def build_cluster_radar(cluster_result):
                 "visible": True,
                 "gridcolor": "#e3e8df",
                 "linecolor": "#d9e1dd",
+                "range": [0, upper + offset + 0.2],
+                "tickvals": [z + offset for z in range(lower, upper + 1)],
+                "ticktext": [str(z) for z in range(lower, upper + 1)],
             },
             "angularaxis": {"gridcolor": "#e3e8df"},
             "bgcolor": "white",
@@ -350,7 +359,7 @@ def build_cluster_radar(cluster_result):
     )
     return style_figure(
         figure,
-        f"Radar Chart — Perfil estatístico padronizado (Z-score) dos clusters · {cluster_result['algorithm_name']} (K={cluster_result['k']})",
+        f"Radar Chart — Perfil estatístico padronizado (Z-score) dos clusters · {cluster_result['algorithm_name']} ({cluster_result['configuration']})",
         "",
         "",
         460,
@@ -361,6 +370,8 @@ def build_cluster_histogram(cluster_result, variable):
     figure = go.Figure()
     df = cluster_result["data"]
     metadata = SCHEMA[variable]
+    edges = np.histogram_bin_edges(valid_values(df[variable]), bins="fd")
+    bins = {"start": float(edges[0]), "end": float(edges[-1]), "size": float(edges[1] - edges[0])}
 
     for summary in cluster_result["clusters"]:
         cid = summary["id"]
@@ -370,6 +381,7 @@ def build_cluster_histogram(cluster_result, variable):
 
         figure.add_trace(go.Histogram(
             x=values,
+            xbins=bins,
             name=f"{summary['name']} (n={summary['count']})",
             marker_color=summary["color"],
             opacity=0.62,
@@ -383,54 +395,33 @@ def build_cluster_histogram(cluster_result, variable):
     figure.update_layout(barmode="overlay")
     return style_figure(
         figure,
-        f"Histograma por cluster · Distribuição de {metadata['label'].lower()} ({cluster_result['algorithm_name']}, K={cluster_result['k']})",
+        f"Histograma por cluster · Distribuição de {metadata['label'].lower()} ({cluster_result['algorithm_name']}, {cluster_result['configuration']})",
         metadata["unit"],
         "Quantidade de observações",
         410,
     )
 
 
-def build_cluster_timeline(cluster_result, variable, is_team_profile=False):
+def build_cluster_timeline(cluster_result, variable, is_team_profile=False, league_games=None):
     figure = go.Figure()
     df = cluster_result["data"].copy()
     metadata = SCHEMA[variable]
 
-    if is_team_profile or "data_partida" not in df.columns:
-        ordered = df.sort_values(["cluster_id", variable], ascending=[True, False]).reset_index(drop=True)
-        figure.add_trace(go.Scatter(
-            x=ordered["sigla"],
-            y=ordered[variable].astype(float),
-            mode="lines",
-            name="Trajetória entre equipes",
-            line={"color": "#c9d4ce", "width": 1.5, "dash": "dot"},
-            hoverinfo="skip",
-        ))
+    if is_team_profile and league_games is not None:
+        # Fixed season-level team memberships, observed game means by month.
+        games = league_games.merge(df[["time_id", "cluster_id"]], on="time_id", how="inner")
+        games["mes"] = games["data_partida"].dt.to_period("M").dt.to_timestamp()
+        # Equal team weights within a month match the team-level unit of analysis.
+        monthly_teams = games.groupby(["mes", "time_id", "cluster_id"], observed=True)[variable].mean().reset_index()
+        monthly = monthly_teams.groupby(["mes", "cluster_id"], observed=True)[variable].mean().reset_index()
         for summary in cluster_result["clusters"]:
-            sub = ordered.loc[ordered["cluster_id"] == summary["id"]]
-            if sub.empty:
-                continue
-            figure.add_trace(go.Scatter(
-                x=sub["sigla"],
-                y=sub[variable].astype(float),
-                mode="markers+lines",
-                name=f"{summary['name']} (n={summary['count']})",
-                marker={"color": summary["color"], "size": 10},
-                line={"color": summary["color"], "width": 2},
-                customdata=sub["time"].astype(str),
-                hovertemplate=(
-                    "<b>%{customdata} (%{x})</b><br>"
-                    f"{metadata['label']}: %{{y:.2f}} {metadata['unit']}<extra>"
-                    + summary["name"]
-                    + "</extra>"
-                ),
-            ))
-        return style_figure(
-            figure,
-            f"Perfil comparativo das equipes por cluster · {metadata['label']} ({cluster_result['algorithm_name']}, K={cluster_result['k']})",
-            "Equipe (ordenada por cluster)",
-            metadata["unit"],
-            420,
-        )
+            sub = monthly.loc[monthly["cluster_id"].eq(summary["id"])].sort_values("mes")
+            figure.add_trace(go.Scatter(x=sub["mes"], y=sub[variable].astype(float),
+                                       mode="lines+markers", name=summary["name"],
+                                       line={"color": summary["color"]}))
+        figure.update_xaxes(tickformat="%m/%Y")
+        return style_figure(figure, f"Evolução mensal das equipes por cluster · {metadata['label']}",
+                            "Mês da temporada (grupos fixos da temporada)", metadata["unit"], 420)
 
     ordered = df.sort_values("data_partida")
     for team_name, team_games in ordered.groupby("time", observed=True):
@@ -474,7 +465,7 @@ def build_cluster_timeline(cluster_result, variable, is_team_profile=False):
     figure.update_xaxes(tickformat="%d/%m/%Y", nticks=7)
     return style_figure(
         figure,
-        f"Evolução dos clusters ao longo da temporada · {metadata['label']} ({cluster_result['algorithm_name']}, K={cluster_result['k']})",
+        f"Evolução dos clusters ao longo da temporada · {metadata['label']} ({cluster_result['algorithm_name']}, {cluster_result['configuration']})",
         "Data da partida",
         metadata["unit"],
         420,
@@ -531,7 +522,7 @@ def build_cluster_counts_bar(cluster_result, is_team_profile=False):
 
     return style_figure(
         figure,
-        f"Quantidade de {unit_label} por cluster ({cluster_result['algorithm_name']}, K={cluster_result['k']})",
+        f"Quantidade de {unit_label} por cluster ({cluster_result['algorithm_name']}, {cluster_result['configuration']})",
         "Cluster",
         f"Quantidade de {unit_label}",
         400,
@@ -541,12 +532,12 @@ def build_cluster_counts_bar(cluster_result, is_team_profile=False):
 def build_k_comparison_chart(k_evaluation):
     figure = go.Figure()
     table = k_evaluation["table"]
-    k_labels = [f"K = {int(k)}" for k in table["K configurado"]]
+    k_labels = table["Configuração"].tolist()
     silhouettes = table["Silhouette Score"].to_numpy(dtype=float)
 
     bar_colors = [
-        "#1c705c" if int(k) == int(k_evaluation["best_k"]) else "#8eb8a5"
-        for k in table["K configurado"]
+        "#1c705c" if label == k_evaluation["best_configuration"] else "#8eb8a5"
+        for label in k_labels
     ]
     labels_text = [
         f"{val:.4f}".replace(".", ",") if np.isfinite(val) else "Indisponível"
@@ -568,8 +559,8 @@ def build_k_comparison_chart(k_evaluation):
     algo_name = table["Algoritmo"].iloc[0] if not table.empty else "Clustering"
     return style_figure(
         figure,
-        f"Comparação entre K = 2, K = 3 e K = 4 · Silhouette Score ({algo_name})",
-        "Configuração de K",
+        f"Comparação de configurações · Silhouette Score ({algo_name})",
+        "Configuração (raio eps no DBSCAN; K nos demais)",
         "Silhouette Score (adimensional, maior é melhor)",
         400,
     )
@@ -578,11 +569,8 @@ def build_k_comparison_chart(k_evaluation):
 def build_algorithms_comparison_chart(algorithms_comparison):
     figure = go.Figure()
     df = algorithms_comparison["table"]
-    k_values = sorted(df["K / Escala"].unique())
-    k_colors = {2: "#1c705c", 3: "#d97724", 4: "#3b6fb6"}
-
-    for k in k_values:
-        sub = df.loc[df["K / Escala"] == k]
+    for index, configuration in enumerate(df["Configuração"].unique()):
+        sub = df.loc[df["Configuração"] == configuration]
         vals = sub["Silhouette Score"].to_numpy(dtype=float)
         text_labels = [
             f"{v:.3f}".replace(".", ",") if np.isfinite(v) else "—"
@@ -591,19 +579,66 @@ def build_algorithms_comparison_chart(algorithms_comparison):
         figure.add_trace(go.Bar(
             x=sub["Algoritmo"],
             y=vals,
-            name=f"K = {k}",
-            marker_color=k_colors.get(int(k), CLUSTER_COLORS[0]),
+            name=configuration,
+            marker_color=CLUSTER_COLORS[index % len(CLUSTER_COLORS)],
             text=text_labels,
             textposition="outside",
             cliponaxis=False,
-            hovertemplate="<b>%{x}</b> (K = " + str(k) + ")<br>Silhouette Score: %{y:.4f}<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>" + configuration + "<br>Silhouette Score: %{y:.4f}<extra></extra>",
         ))
 
     figure.update_layout(barmode="group")
     return style_figure(
         figure,
-        "Comparação de Silhouette Score entre os 5 algoritmos (K = 2, K = 3 e K = 4)",
+        "Silhouette Score dos 5 algoritmos · DBSCAN avaliado sem ruído",
         "Algoritmo de clustering",
         "Silhouette Score (adimensional)",
         430,
     )
+
+
+def build_membership_comparison_scatter(comparison, algorithm):
+    """Identical points and axes; only model assignments and matched colors change."""
+    figure = go.Figure()
+    data = comparison["data"]
+    labels = comparison["labels"][algorithm]
+    for cluster in comparison["results"][algorithm]["clusters"]:
+        cid = cluster["id"]
+        subset = data.loc[labels.eq(cid)]
+        display = comparison["alignments"][algorithm][cid]
+        figure.add_trace(go.Scatter(
+            x=subset["pca_1"], y=subset["pca_2"], mode="markers",
+            name=f"{display['name']} ({len(subset)})",
+            text=subset["time"].astype(str),
+            customdata=subset.index.astype(str),
+            marker={"color": display["color"], "size": 7, "opacity": 0.8},
+            hovertemplate="%{text}<br>Observação: %{customdata}<br>"
+                          + cluster["name"] + " · " + display["name"] + "<extra></extra>",
+        ))
+    style_figure(figure, "", "PC1", "PC2", 340)
+    figure.update_layout(margin={"l": 45, "r": 15, "t": 15, "b": 90},
+                         legend={"font": {"size": 10}})
+    for axis, variable in (("x", "pca_1"), ("y", "pca_2")):
+        low, high = float(data[variable].min()), float(data[variable].max())
+        padding = max(0.25, (high - low) * 0.06)
+        figure.update_layout(**{f"{axis}axis": {"range": [low - padding, high + padding]}})
+    return figure
+
+
+def build_membership_agreement_heatmap(comparison):
+    matrix = comparison["agreement"]
+    short_names = {"kmeans": "K-Means", "hierarchical": "Ward", "dbscan": "DBSCAN",
+                   "gmm": "GMM", "spectral": "Spectral"}
+    names = [short_names.get(key, key) for key in matrix.index]
+    scores = matrix.to_numpy(dtype=float)
+    figure = go.Figure(go.Heatmap(
+        x=names, y=names, z=scores, zmin=-1, zmax=1,
+        text=[[f"{score:.3f}" if np.isfinite(score) else "—" for score in row] for row in scores],
+        texttemplate="%{text}", hovertemplate="%{y} × %{x}<br>ARI: %{text}<extra></extra>",
+        colorscale=[[0, "#bc3545"], [0.5, "#f2f6f3"], [1, "#1c705c"]], colorbar={"title": "ARI"},
+        hoverongaps=False,
+    ))
+    style_figure(figure, "Concordância entre os agrupamentos (ARI)", "", "", 420)
+    figure.update_layout(margin={"l": 85, "r": 30, "t": 55, "b": 65})
+    figure.update_yaxes(autorange="reversed")
+    return figure

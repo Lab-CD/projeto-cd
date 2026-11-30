@@ -48,7 +48,17 @@
     <input type="hidden" name="algoritmo" value="{{ algorithm }}">
   {% endif %}
 
-  {% if page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
+  {% if page in ['clustering_part2', 'clustering_part3'] and algorithm == 'dbscan' %}
+    <input type="hidden" name="k" value="{{ k }}">
+    <div class="filter-field">
+      <label for="eps">DBSCAN · eps</label>
+      <input id="eps" name="eps" type="number" min="0.01" max="10" step="0.01" value="{{ eps }}" required>
+    </div>
+    <div class="filter-field">
+      <label for="min_samples">DBSCAN · min_samples</label>
+      <input id="min_samples" name="min_samples" type="number" min="2" max="100" step="1" value="{{ min_samples }}" required>
+    </div>
+  {% elif page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
     <div class="filter-field">
       <label for="k_clusters">Clusters (K)</label>
       <select id="k_clusters" name="k">
@@ -59,6 +69,10 @@
     </div>
   {% else %}
     <input type="hidden" name="k" value="{{ k }}">
+  {% endif %}
+  {% if page not in ['clustering_part2', 'clustering_part3'] or algorithm != 'dbscan' %}
+    <input type="hidden" name="eps" value="{{ eps }}">
+    <input type="hidden" name="min_samples" value="{{ min_samples }}">
   {% endif %}
 
   {% if page != 'full_report' %}
@@ -128,8 +142,8 @@
   <span class="status-dot"></span>
   Recorte ativo:
   {% if page == 'clustering_part3' %}
-    <strong>Todos os 30 times da NBA ({{ league_modes[league_mode] }})</strong>
-    <span class="scope-count">{{ source.original_rows|fmt }} registros time-partida na origem · {{ source.date_min|fmt }} a {{ source.date_max|fmt }}</span>
+    <strong>Todas as {{ league_source.teams }} equipes ({{ league_modes[league_mode] }})</strong>
+    <span class="scope-count">{{ league_source.rows|fmt }} registros time-partida · {{ league_source.games|fmt }} partidas distintas · {{ league_source.date_min|fmt }} a {{ league_source.date_max|fmt }}</span>
   {% else %}
     <strong>{{ scope_label }}</strong>
     <span class="scope-count">{{ active_rows|fmt }} registros time-partida · {{ source.date_min|fmt }} a {{ source.date_max|fmt }}</span>

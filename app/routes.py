@@ -18,9 +18,8 @@ from app.context import (
     LEAGUE_MODES,
     MEASURES,
     base_context,
-    clustering_part1_context,
-    clustering_part2_context,
-    clustering_part3_context,
+)
+from app.projects.project1 import (
     comparison_context,
     descriptive_context,
     dictionary_context,
@@ -29,7 +28,10 @@ from app.context import (
     preparation_context,
     quality_context,
 )
-from config import CLUSTER_K_VALUES, TEAMS, VARIABLES
+from app.projects.project2 import (
+    clustering_part1_context, clustering_part2_context, clustering_part3_context, project2_context,
+)
+from config import CLUSTER_K_VALUES, CLUSTER_DBSCAN_EPS, CLUSTER_DBSCAN_MIN_SAMPLES, TEAMS, VARIABLES
 
 report = Blueprint("report", __name__)
 
@@ -43,9 +45,11 @@ FILTER_PARAMETERS = (
     "k",
     "algoritmo",
     "modo_liga",
+    "eps",
+    "min_samples",
 )
 INVALID_SELECTION_MESSAGE = (
-    "Seleção inválida. Escolha uma das duas equipes, variáveis e opções disponíveis."
+    "Seleção inválida. Confira as equipes, variáveis e parâmetros disponíveis."
 )
 
 
@@ -64,10 +68,21 @@ PAGES = {
     "quality": ("/qualidade", "Qualidade dos dados", quality_context),
     "descriptive": ("/descritiva", "Análise univariada", descriptive_context),
     "comparison": ("/comparacao", "Comparação dos times", comparison_context),
+    "full_report": ("/relatorio", "Relatório completo", full_report_context),
+    "project2": ("/projeto-2", "Projeto 2", project2_context),
     "clustering_part1": ("/clustering", "Parte 1 · K-Means", clustering_part1_context),
     "clustering_part2": ("/algoritmos", "Parte 2 · 5 Algoritmos", clustering_part2_context),
     "clustering_part3": ("/liga", "Parte 3 · Todos os Times", clustering_part3_context),
-    "full_report": ("/relatorio", "Relatório completo", full_report_context),
+}
+
+# Register each project's pages here; navigation and step order follow this map.
+PROJECTS = {
+    "project1": {"label": "Projeto 1", "home": "overview", "pages": (
+        "overview", "dictionary", "preparation", "quality", "descriptive", "comparison", "full_report",
+    )},
+    "project2": {"label": "Projeto 2", "home": "project2", "pages": (
+        "project2", "clustering_part1", "clustering_part2", "clustering_part3",
+    )},
 }
 
 
@@ -97,6 +112,13 @@ def read_selection():
         if chosen_value not in allowed_values[field]:
             abort(400, description=INVALID_SELECTION_MESSAGE)
     selection["k"] = int(selection["k"])
+    try:
+        selection["eps"] = float(request.args.get("eps", CLUSTER_DBSCAN_EPS))
+        selection["min_samples"] = int(request.args.get("min_samples", CLUSTER_DBSCAN_MIN_SAMPLES))
+    except (ValueError, TypeError):
+        abort(400, description="eps deve ser numérico e min_samples deve ser um inteiro.")
+    if not 0 < selection["eps"] <= 10 or not 2 <= selection["min_samples"] <= 100:
+        abort(400, description="Escolha 0 < eps ≤ 10 e 2 ≤ min_samples ≤ 100.")
     return selection
 
 
@@ -105,8 +127,15 @@ def render_report(page_name):
     _, page_title, build_page_context = PAGES[page_name]
 
     context = base_context(project, **read_selection())
-    context.update(build_page_context(project, context))
-    context.update(page=page_name, page_title=page_title, pages=PAGES)
+    if page_name == "clustering_part3":
+        context["source"] = project["league_source"]
+    try:
+        context.update(build_page_context(project, context))
+    except ValueError as error:
+        abort(400, description=str(error))
+    active_project = next(key for key, value in PROJECTS.items() if page_name in value["pages"])
+    context.update(page=page_name, page_title=page_title, pages=PAGES,
+                   projects=PROJECTS, active_project=active_project)
     return render_template(f"report/{page_name}.html", **context)
 
 

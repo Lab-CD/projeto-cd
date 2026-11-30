@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block heading %}Projeto 2 · Descoberta de padrões{% endblock %}
+{% block description %}Do desempenho em cada partida aos perfis das equipes: cinco algoritmos de clustering sobre Pontos, Rebotes, Assistências, STL, BLK, PF e FG3M.{% endblock %}
+{% block content %}
+  <section class="panel prose">
+    <h2>Uma pergunta, três escalas de análise</h2>
+    <p>Quais equipes se parecem e quais padrões de jogo explicam essa semelhança? Compare os grupos, suas médias e sua separação estatística. Todos os cálculos usam o CSV local; os resultados mudam com os filtros.</p>
+    <div class="note-grid">
+      <article class="note-card">
+        <h3><a href="{{ url_for('report.clustering_part1', **filter_query) }}">Parte 1 · K-Means</a></h3>
+        <p>Chicago Bulls e Minnesota Timberwolves. Escolha K = 2, 3 ou 4, examine as partidas de cada grupo e compare o Silhouette Score.</p>
+      </article>
+      <article class="note-card">
+        <h3><a href="{{ url_for('report.clustering_part2', **filter_query) }}">Parte 2 · Cinco algoritmos</a></h3>
+        <p>K-Means, Hierarchical, DBSCAN, GMM e Spectral. Mesmas sete variáveis, gráficos e uma tabela para apoiar a escolha do modelo.</p>
+      </article>
+      <article class="note-card">
+        <h3><a href="{{ url_for('report.clustering_part3', **filter_query) }}">Parte 3 · Toda a liga</a></h3>
+        <p>{{ teams_total }} equipes e {{ league_games_total|fmt }} registros time-partida. Compare médias por equipe ou agrupe todas as partidas e acompanhe a temporada.</p>
+      </article>
+    </div>
+  </section>
+  <section class="panel prose">
+    <h2>Como ler os resultados</h2>
+    <p>As sete variáveis são padronizadas por Z-score antes do ajuste. Os gráficos de desempenho e as tabelas mostram unidades originais; o radar mostra os perfis padronizados. O PCA serve apenas à visualização, e não ao treinamento.</p>
+    <p>DBSCAN encontra a quantidade de grupos pela densidade: seus controles são eps e min_samples. Os outros quatro métodos são comparados com K = 2, 3 e 4. Uma separação estatística melhor é uma evidência a considerar junto do contexto esportivo.</p>
+    <p>O <a href="{{ url_for('report.overview') }}">Projeto 1</a> mantém a exploração descritiva, a auditoria de qualidade e a comparação das duas equipes.</p>
+  </section>
+{% endblock %}

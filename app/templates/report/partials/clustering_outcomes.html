@@ -1,0 +1,64 @@
+<section class="panel prose" id="resultados-algoritmos">
+  <h2>Como os cinco algoritmos agruparam as mesmas {{ 'equipes' if is_team_profile else 'partidas' }}?</h2>
+  <p>Esta comparação mostra os grupos produzidos por cada método, seus integrantes e seus perfis estatísticos. Usamos <strong>K = {{ k }}</strong> para K-Means, Ward, GMM e Spectral; o DBSCAN usa <strong>eps = {{ eps|fmt }} e min_samples = {{ min_samples }}</strong>. Todos analisam as mesmas {{ result_comparison.data|length|fmt }} observações do recorte ativo.</p>
+  <form class="filters comparison-controls" method="get" action="{{ request.path }}#resultados-algoritmos" aria-label="Parâmetros da comparação dos agrupamentos">
+    {% for key, value in filter_query.items() if key not in ['k', 'eps', 'min_samples'] %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    <div class="filter-field">
+      <label for="comparison-k">K dos quatro métodos</label>
+      <select id="comparison-k" name="k">{% for value in k_values %}<option value="{{ value }}" {{ 'selected' if value == k else '' }}>{{ value }}</option>{% endfor %}</select>
+    </div>
+    <div class="filter-field"><label for="comparison-eps">DBSCAN · eps</label><input id="comparison-eps" name="eps" type="number" min="0.01" max="10" step="0.01" value="{{ eps }}" required></div>
+    <div class="filter-field"><label for="comparison-min">DBSCAN · min_samples</label><input id="comparison-min" name="min_samples" type="number" min="2" max="100" step="1" value="{{ min_samples }}" required></div>
+    <button class="button" type="submit">Comparar agrupamentos</button>
+  </form>
+  <p>Os números dos clusters são próprios de cada algoritmo. Para comparar as cores, pareamos os grupos de cada método com os do K-Means, maximizando a quantidade total de integrantes em comum. <strong>Grupo A, B, C ou D é uma referência visual, e não uma garantia de grupos idênticos.</strong> Um grupo sem correspondência fica como “Sem par”; ruído permanece separado.</p>
+</section>
+
+<section class="panel prose">
+  <h2>Os agrupamentos mudam conforme o algoritmo?</h2>
+  <p><strong>{{ result_comparison.different_assignments.sum()|fmt }} de {{ result_comparison.data|length|fmt }}</strong> observações receberam atribuições comparativas diferentes entre os métodos, após o pareamento com K-Means. A tabela de classificações permite localizar cada uma delas.</p>
+  {% set strongest = result_comparison.strongest_pair %}
+  {% set weakest = result_comparison.weakest_pair %}
+  {% if strongest %}
+    <p>Maior concordância: <strong>{{ algorithms[strongest.left] }} e {{ algorithms[strongest.right] }}</strong> (ARI = {{ strongest.ari|fmt(4) }}, {{ strongest.count }} observações comuns; {{ strongest.coverage|fmt }}% do recorte).</p>
+    <p>Menor concordância: <strong>{{ algorithms[weakest.left] }} e {{ algorithms[weakest.right] }}</strong> (ARI = {{ weakest.ari|fmt(4) }}, {{ weakest.count }} observações comuns; {{ weakest.coverage|fmt }}% do recorte).</p>
+  {% else %}<p>Não há pares com partições não degeneradas para calcular a concordância neste recorte.</p>{% endif %}
+  <p>O ARI (Índice de Rand Ajustado) compara quais observações ficaram juntas, independentemente da numeração dos clusters: 1 indica partições idênticas, valores próximos de zero indicam concordância próxima à esperada ao acaso e valores negativos indicam concordância inferior a essa referência. <strong>Concordância não mede qualidade esportiva.</strong></p>
+  <p>Em cada par, excluímos o ruído de qualquer um dos dois métodos. Exibimos “—” quando as observações comuns não formam pelo menos dois grupos e menos grupos que observações em ambos os métodos. Coberturas diferentes exigem cautela ao comparar os pares.</p>
+  <div class="chart">{{ membership_agreement_chart }}</div>
+  <div class="table-scroll" role="region" tabindex="0" aria-label="Concordância e cobertura entre os cinco resultados">{{ membership_agreement_table }}</div>
+</section>
+
+<section class="panel prose">
+  <h2>Os mesmos pontos, cinco resultados</h2>
+  <p>Os cinco gráficos usam exatamente a mesma projeção PCA e os mesmos limites dos eixos. Apenas as classificações mudam. Cores iguais representam grupos pareados por integrantes em comum; passe o cursor para consultar o cluster original. A projeção retém {{ (cluster_result.pca_variance[0] + cluster_result.pca_variance[1])|fmt }}% da variância.</p>
+  <div class="outcome-chart-grid">
+    {% for item in membership_comparison_charts %}
+      <article class="outcome-chart-card">
+        <h3>{{ item.result.algorithm_name }}</h3>
+        <p>{{ item.result.configuration }} · {{ item.result.n_clusters_found }} grupos · {{ item.result.noise_count }} observações de ruído</p>
+        <div class="chart">{{ item.chart }}</div>
+        {% if not item.result.converged %}<p>O ajuste não convergiu; interprete este resultado com cautela.</p>{% endif %}
+        {% for warning in item.result.warnings %}<p>{{ warning }}</p>{% endfor %}
+      </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel prose">
+  <h2>Comparação dos padrões encontrados</h2>
+  <p>Veja qual grupo cada algoritmo identificou como líder em pontos, assistências, rebotes, cestas de três e faltas, e qual ficou relativamente mais próximo da média. Os valores são as médias do grupo; na linha de equilíbrio, o valor é a raiz da média dos Z², onde menor indica maior proximidade da média global.</p>
+  <div class="table-scroll" role="region" tabindex="0" aria-label="Comparação dos perfis de desempenho dos cinco algoritmos">{{ highlights_comparison_table }}</div>
+  <h3>Perfil e composição de cada grupo</h3>
+  <p>A tabela detalha as sete médias e os integrantes de todos os grupos. A interseção informa quantas observações também pertencem ao grupo pareado do K-Means; a porcentagem usa como denominador o tamanho do grupo da própria linha.</p>
+  <div class="table-scroll" role="region" tabindex="0" aria-label="Perfis e integrantes de todos os grupos dos cinco algoritmos">{{ profiles_comparison_table }}</div>
+</section>
+
+<section class="panel prose">
+  <h2>Classificação de cada {{ 'equipe' if is_team_profile else 'partida' }} nos cinco algoritmos</h2>
+  <p>Cada linha representa a mesma observação nas cinco colunas. A célula apresenta o grupo comparativo e o número original do cluster. “Sem par” indica um grupo sem correspondência individual com K-Means; “Ruído” indica uma observação não agrupada pelo DBSCAN.</p>
+  <div class="table-scroll" role="region" tabindex="0" aria-label="Classificações lado a lado nos cinco algoritmos">{{ memberships_comparison_table }}</div>
+  <p class="small-copy">Métodos: <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.adjusted_rand_score.html" target="_blank" rel="noopener">Índice de Rand Ajustado</a> e <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linear_sum_assignment.html" target="_blank" rel="noopener">pareamento por interseção máxima</a>.</p>
+</section>

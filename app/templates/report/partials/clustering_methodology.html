@@ -1,0 +1,31 @@
+<section class="panel prose">
+  <h2>Preparação e parâmetros do modelo</h2>
+  <p>Usamos Pontos (PTS), Rebotes (REB), Assistências (AST), Roubos (STL), Tocos (BLK), Faltas (PF) e Cestas de três convertidas (FG3M). Zeros e extremos válidos são mantidos. Registros com valores ausentes ou inválidos nas sete variáveis são excluídos conjuntamente, sem imputação.</p>
+  {% if is_team_profile %}
+    <p>Cada observação é uma equipe: calculamos suas sete médias sobre as mesmas partidas completas e depois padronizamos as médias entre equipes. Todas as equipes têm o mesmo peso, mesmo com quantidades diferentes de jogos. As médias representam o período disponível no CSV.</p>
+  {% else %}
+    <p>Cada observação é uma equipe em uma partida. Um confronto pode aparecer duas vezes, uma por equipe. A padronização é ajustada apenas no recorte ativo, com Z = (x − média) / desvio padrão populacional (ddof = 0).</p>
+  {% endif %}
+  <dl class="definition-list">
+    {% for parameter, value in cluster_result.parameters.items() %}<dt>{{ parameter }}</dt><dd>{{ value }}</dd>{% endfor %}
+  </dl>
+  {% if cluster_result.algorithm == 'kmeans' %}
+    <div class="note-grid two">
+      <article class="note-card"><h3>n_clusters = {{ cluster_result.k }}</h3><p>É a quantidade de grupos solicitada. Testamos 2, 3 e 4 para comparar uma divisão mais ampla com subdivisões mais detalhadas. Os perfis esportivos são interpretados após o ajuste.</p></article>
+      <article class="note-card"><h3>init = k-means++</h3><p>Escolhe centros iniciais afastados, favorecendo candidatos distantes dos já escolhidos. O scikit-learn usa uma variante gulosa com tentativas locais para reduzir inicializações ruins.</p></article>
+      <article class="note-card"><h3>n_init = {{ cluster_result.parameters.n_init }}</h3><p>Repete o ajuste com diferentes centros iniciais e conserva a solução de menor inércia. A solução ativa terminou em {{ cluster_result.n_iter }} iterações, com WCSS = {{ cluster_result.inertia|fmt }}.</p></article>
+      <article class="note-card"><h3>random_state = {{ cluster_result.parameters.random_state }}</h3><p>Fixa a sequência pseudoaleatória para repetir o experimento com os mesmos dados, parâmetros e ambiente. Não garante a mesma solução entre versões diferentes das bibliotecas.</p></article>
+    </div>
+  {% elif cluster_result.algorithm == 'hierarchical' %}
+    <p>Ward une os grupos que provocam o menor aumento da variância interna. A distância Euclidiana é compatível com esse critério. O corte da hierarquia produz o K solicitado; não há inicialização aleatória nem n_init.</p>
+  {% elif cluster_result.algorithm == 'dbscan' %}
+    <p><strong>DBSCAN não usa K.</strong> eps limita o raio de vizinhança no espaço padronizado; min_samples é a quantidade mínima de vizinhos, incluindo o próprio ponto, para formar um núcleo. Comparamos eps = 1,60; 1,85; 2,20 e o raio escolhido, mantendo min_samples fixo. São valores exploratórios; maior raio tende a conectar mais observações.</p>
+    <p>Ruído (rótulo −1) não é um cluster. As métricas o excluem e só são definidas com pelo menos dois grupos reais e menos grupos que observações atribuídas. Cobertura informa quanto do recorte permanece agrupado.</p>
+  {% elif cluster_result.algorithm == 'gmm' %}
+    <p>n_components corresponde ao K testado. Covariâncias completas permitem perfis elipsoidais e correlações internas; reg_covar estabiliza as matrizes. Cinco inicializações reduzem a dependência do início e a semente 42 permite repetir o ajuste. Com apenas 30 equipes e sete variáveis, o modelo pode ajustar em excesso: considere BIC e AIC (menor é melhor, comparáveis entre GMMs no mesmo recorte).</p>
+    <p>BIC = {{ cluster_result.bic|fmt }} · AIC = {{ cluster_result.aic|fmt }} · Convergência EM: {{ cluster_result.converged|fmt }}. A tabela de observações mostra a maior probabilidade de pertencimento estimada; isso não é probabilidade de acerto validada.</p>
+  {% elif cluster_result.algorithm == 'spectral' %}
+    <p>O grafo conecta até dez vizinhos próximos de cada observação. Esse critério prioriza conectividade local; os autovetores do Laplaciano alimentam um K-Means com dez inicializações e semente 42. O número de vizinhos é limitado pelo tamanho do recorte.</p>
+  {% endif %}
+  {% for warning in cluster_result.warnings %}<p class="callout compact"><strong>Aviso do ajuste:</strong> {{ warning }}</p>{% endfor %}
+</section>
