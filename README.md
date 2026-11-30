@@ -1,6 +1,6 @@
 # 🏀 Quadra em Dados
 
-Relatório interativo do Projeto 1 de Laboratório de Ciência de Dados, desenvolvido em **Python e Flask**. A análise compara Chicago Bulls e Minnesota Timberwolves nas partidas disponíveis na base. Resultados, gráficos, métodos e interpretação estão no próprio sistema web.
+Relatório interativo dos **Projetos 1 e 2** de Laboratório de Ciência de Dados (UFAPE), desenvolvido em **Python e Flask**. A aplicação integra a análise descritiva univariada e auditoria de qualidade (Projeto 1) com a descoberta de padrões via **algoritmos de Clustering** (Projeto 2 — K-Means, Hierarchical Clustering, DBSCAN, Gaussian Mixture Model e Spectral Clustering) para o **Grupo 5 (Chicago Bulls e Minnesota Timberwolves)** e para todas as **30 equipes da NBA**. Resultados, gráficos, métodos, fundamentação matemática e interpretação crítica estão no próprio sistema web.
 
 ## 🚀 Executar localmente
 
@@ -38,6 +38,9 @@ Use os filtros de equipe, variável, método ou medida e clique em **Atualizar a
 | `/qualidade` | Ausências, inconsistências e detectores de outliers |
 | `/descritiva` | Medidas, boxplot, histograma com KDE e jogos extremos |
 | `/comparacao` | Gráficos de barras, CV, IQR e assimetria |
+| `/clustering` | **Projeto 2 (Parte 1):** K-Means ($K = 2, 3, 4$), 6 perfis de clusters, 7 gráficos obrigatórios, Silhouette Score e teoria |
+| `/algoritmos` | **Projeto 2 (Parte 2):** Hierarchical, DBSCAN, GMM, Spectral e K-Means comparados + teoria matemática dos 5 algoritmos |
+| `/liga` | **Projeto 2 (Parte 3):** Clustering de todos os 30 times da NBA (e 2.238 partidas) + respostas às 6 questões norteadoras |
 | `/relatorio` | Análise completa, interpretação, métodos e conclusões |
 
 A página **Relatório completo** reúne as explicações e a interpretação dos resultados. Os caminhos antigos `/sintese` e `/metodologia` redirecionam para suas seções nessa página.

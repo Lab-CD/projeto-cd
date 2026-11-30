@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block heading %}
+  Parte 1 · Agrupamento com K-Means
+{% endblock %}
+
+{% block description %}
+  Descoberta de padrões de desempenho nas partidas de Chicago Bulls e Minnesota Timberwolves usando K-Means nas 7 variáveis (PTS, REB, AST, STL, BLK, PF e FG3M), com escolha interativa de K = 2, 3 e 4.
+{% endblock %}
+
+{% block content %}
+  <section class="metrics-grid" aria-label="Indicadores do agrupamento K-Means">
+    <article class="metric">
+      <span class="metric-label">PARTIDAS AGRUPADAS</span>
+      <strong>{{ cluster_result.n|fmt }}</strong>
+      <span>{{ scope_label }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">CONFIGURAÇÃO ATIVA</span>
+      <strong>K = {{ cluster_result.k }}</strong>
+      <span>Inércia (WCSS): {{ cluster_result.inertia|fmt }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">SILHOUETTE SCORE (K = {{ cluster_result.k }})</span>
+      <strong>{{ cluster_result.metrics.silhouette|fmt(4) }}</strong>
+      <span>Davies-Bouldin: {{ cluster_result.metrics.davies_bouldin|fmt(3) }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">MELHOR CONFIGURAÇÃO</span>
+      <strong>K = {{ k_eval.best_k }}</strong>
+      <span>Silhouette máximo: {{ k_eval.best_silhouette|fmt(4) }}</span>
+    </article>
+  </section>
+
+  {% with is_team_profile=False %}
+    {% include 'report/partials/clustering_results.html' %}
+  {% endwith %}
+
+  <section class="panel prose">
+    <h2>Justificativa dos Hiperparâmetros do K-Means</h2>
+    <p>
+      Para garantir rigor metodológico, estabilidade numérica e reprodutibilidade científica nas análises do <strong>Grupo 5 (Chicago Bulls e Minnesota Timberwolves)</strong>, justificamos explicitamente cada parâmetro configurado no modelo <code>KMeans</code>:
+    </p>
+    <div class="note-grid two">
+      <article class="note-card">
+        <h3><code>n_clusters</code> = {{ cluster_result.k }} (permitido K = 2, 3 e 4)</h3>
+        <p>
+          Define a quantidade $K$ de grupos em que as {{ cluster_result.n }} partidas são particionadas. O sistema permite ao usuário alternar interativamente entre $K = 2$ (polarização entre jogos de alto e baixo ritmo ofensivo), $K = 3$ (divisão clássica em ataque explosivo, jogos equilibrados e partidas físicas/defensivas) e $K = 4$ (subdivisão fina de especializações táticas), comparando-os pelo <em>Silhouette Score</em>.
+        </p>
+      </article>
+      <article class="note-card">
+        <h3><code>init</code> = '{{ cluster_result.parameters.init }}'</h3>
+        <p>
+          Utiliza o método de inicialização inteligente <strong>k-means++</strong> (Arthur &amp; Vassilvitskii, 2007). Em vez de sortear todos os centroides iniciais de forma puramente uniforme — o que pode posicionar dois centroides no mesmo grupo denso —, o <code>k-means++</code> seleciona o primeiro centroide ao acaso e escolhe os seguintes com probabilidade proporcional ao quadrado da distância $D(\mathbf{x})^2$ ao centroide já escolhido mais próximo, reduzindo drasticamente o risco de mínimos locais ruins e acelerando a convergência.
+        </p>
+      </article>
+      <article class="note-card">
+        <h3><code>n_init</code> = {{ cluster_result.parameters.n_init }}</h3>
+        <p>
+          Executa o algoritmo completo de K-Means <strong>{{ cluster_result.parameters.n_init }} vezes independentes</strong> com sementes iniciais diferentes geradas pelo <code>k-means++</code> e seleciona automaticamente a execução que atingiu a <strong>menor função de custo (menor Inércia / WCSS)</strong>. Nesta execução ativa ($K = {{ cluster_result.k }}$), a melhor solução convergiu em <strong>{{ cluster_result.n_iter }} iterações</strong> com WCSS = {{ cluster_result.inertia|fmt }}.
+        </p>
+      </article>
+      <article class="note-card">
+        <h3><code>random_state</code> = {{ cluster_result.parameters.random_state }}</h3>
+        <p>
+          Fixa a semente do gerador pseudoaleatório em <code>42</code>. Como a escolha inicial de centroides envolve amostragem probabilística, fixar <code>random_state</code> garante <strong>reprodutibilidade exata</strong>: qualquer avaliador que execute o sistema obterá exatamente os mesmos clusters, métricas e gráficos.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Seções da Parte 1 (K-Means)">
+      <button class="tab" role="tab" id="tab-p1-graficos" aria-controls="painel-p1-graficos" aria-selected="true">
+        Os 7 Gráficos Obrigatórios
+      </button>
+      <button class="tab" role="tab" id="tab-p1-conclusao" aria-controls="painel-p1-conclusao" aria-selected="false" tabindex="-1">
+        Conclusão (K = 2, 3 e 4) &amp; Tabelas
+      </button>
+      <button class="tab" role="tab" id="tab-p1-teoria" aria-controls="painel-p1-teoria" aria-selected="false" tabindex="-1">
+        Teoria do K-Means
+      </button>
+    </div>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p1-graficos" aria-labelledby="tab-p1-graficos">
+      {% with is_team_profile=False %}
+        {% include 'report/partials/clustering_charts_block.html' %}
+      {% endwith %}
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p1-conclusao" aria-labelledby="tab-p1-conclusao" hidden>
+      <div class="panel prose">
+        <h2>Comparação e Conclusão: K = 2, K = 3 e K = 4</h2>
+        <p>
+          A tabela abaixo consolida o <strong>Silhouette Score</strong>, os índices complementares de validação interna (<em>Davies-Bouldin</em>, onde menor é melhor, e <em>Calinski-Harabasz</em>, onde maior é melhor), a função de custo <em>Inércia (WCSS)</em> e a distribuição de partidas para cada configuração de $K$:
+        </p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Comparação entre K = 2, 3 e 4 no K-Means">
+          {{ k_comparison_table }}
+        </div>
+        <p>
+          <strong>Análise crítica para tomada de decisão:</strong> Observa-se que a Inércia (WCSS) decresce monotonicamente conforme $K$ aumenta de 2 para 4, pois mais centroides reduzem as distâncias quadráticas internas. Já o <strong>Silhouette Score</strong> atinge seu máximo em <strong>K = {{ k_eval.best_k }}</strong> ({{ k_eval.best_silhouette|fmt(4) }}), indicando a maior razão entre separação inter-clusters e coesão intra-cluster. Enquanto $K = 2$ resume o comportamento das equipes em dois polos (jogos de alta vs. baixa produção ofensiva), $K = 3$ e $K = 4$ isolam explicitamente o grupo de <strong>partidas equilibradas</strong> dos jogos com alto volume de bolas de três/assistências e das partidas de forte disputa de rebotes e faltas.
+        </p>
+      </div>
+
+      <div class="panel prose">
+        <h2>Tabela de Centroides e Medidas Descritivas por Cluster (K = {{ cluster_result.k }})</h2>
+        <p>
+          Valores padronizados com duas casas decimais e unidades explícitas para cada uma das 7 variáveis em cada cluster:
+        </p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Centroides e estatísticas por cluster">
+          {{ centroids_table }}
+        </div>
+      </div>
+
+      <div class="panel prose">
+        <h2>Partidas Classificadas por Cluster ({{ cluster_result.n }} jogos)</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Lista de partidas classificadas por cluster">
+          {{ observations_table }}
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p1-teoria" aria-labelledby="tab-p1-teoria" hidden>
+      {% with show_all_algorithms_theory=False %}
+        {% include 'report/partials/clustering_theory.html' %}
+      {% endwith %}
+    </section>
+  </div>
+{% endblock %}

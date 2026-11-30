@@ -35,3 +35,23 @@ KNN_NEIGHBORS = 5
 DBSCAN_EPS = 0.5
 DBSCAN_MIN_SAMPLES = 5
 LOF_NEIGHBORS = 20
+
+CLUSTER_K_VALUES = (2, 3, 4)
+CLUSTER_RANDOM_STATE = 42
+KMEANS_INIT = "k-means++"
+KMEANS_N_INIT = 10
+GMM_N_INIT = 5
+CLUSTER_DBSCAN_EPS_BY_K = {
+    2: 2.20,
+    3: 1.85,
+    4: 1.60,
+}
+CLUSTER_DBSCAN_MIN_SAMPLES = 3
+CLUSTER_COLORS = (
+    "#1c705c",
+    "#d97724",
+    "#3b6fb6",
+    "#bc3545",
+    "#7b4ea3",
+    "#5c6b73",
+)

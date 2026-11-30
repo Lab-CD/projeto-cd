@@ -5,26 +5,65 @@
   aria-label="Filtros do relatório"
 >
   <div class="filter-icon" aria-hidden="true">☷</div>
-  <div class="filter-field">
-    <label for="team">Equipe</label>
-    <select id="team" name="time">
-      <option
-        value="ambos"
-        {{ 'selected' if selected_team == 'ambos' else '' }}
-      >As duas equipes</option>
-      {% for id, team in teams.items() %}
+
+  {% if page != 'clustering_part3' %}
+    <div class="filter-field">
+      <label for="team">Equipe</label>
+      <select id="team" name="time">
         <option
-          value="{{ id }}"
-          {{ 'selected' if selected_team == id else '' }}
-        >{{ team.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
+          value="ambos"
+          {{ 'selected' if selected_team == 'ambos' else '' }}
+        >As duas equipes</option>
+        {% for id, team in teams.items() %}
+          <option
+            value="{{ id }}"
+            {{ 'selected' if selected_team == id else '' }}
+          >{{ team.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="modo_liga" value="{{ league_mode }}">
+  {% else %}
+    <input type="hidden" name="time" value="{{ selected_team }}">
+    <div class="filter-field">
+      <label for="league_mode">Escopo da Liga (Parte 3)</label>
+      <select id="league_mode" name="modo_liga">
+        {% for key, label in league_modes.items() %}
+          <option value="{{ key }}" {{ 'selected' if league_mode == key else '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endif %}
+
+  {% if page in ['clustering_part2', 'clustering_part3'] %}
+    <div class="filter-field">
+      <label for="algorithm">Algoritmo</label>
+      <select id="algorithm" name="algoritmo">
+        {% for key, label in algorithms.items() %}
+          <option value="{{ key }}" {{ 'selected' if algorithm == key else '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% else %}
+    <input type="hidden" name="algoritmo" value="{{ algorithm }}">
+  {% endif %}
+
+  {% if page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
+    <div class="filter-field">
+      <label for="k_clusters">Clusters (K)</label>
+      <select id="k_clusters" name="k">
+        {% for k_val in k_values %}
+          <option value="{{ k_val }}" {{ 'selected' if k == k_val else '' }}>K = {{ k_val }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% else %}
+    <input type="hidden" name="k" value="{{ k }}">
+  {% endif %}
 
   {% if page != 'full_report' %}
-
     <div class="filter-field">
-      <label for="variable">Variável</label>
+      <label for="variable">Variável principal</label>
       <select id="variable" name="variavel">
         {% for key in variables %}
           <option
@@ -34,13 +73,27 @@
         {% endfor %}
       </select>
     </div>
-
   {% else %}
     <input type="hidden" name="variavel" value="{{ variable }}">
   {% endif %}
 
-  {% if page == 'quality' %}
+  {% if page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
+    <div class="filter-field">
+      <label for="variable_y">Eixo Y (Dispersão)</label>
+      <select id="variable_y" name="variavel_y">
+        {% for key in variables %}
+          <option
+            value="{{ key }}"
+            {{ 'selected' if variable_y == key else '' }}
+          >{{ schema[key].label }} · {{ schema[key].original }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% else %}
+    <input type="hidden" name="variavel_y" value="{{ variable_y }}">
+  {% endif %}
 
+  {% if page == 'quality' %}
     <div class="filter-field">
       <label for="method">Detector</label>
       <select id="method" name="metodo">
@@ -49,13 +102,11 @@
         {% endfor %}
       </select>
     </div>
-
   {% else %}
     <input type="hidden" name="metodo" value="{{ method }}">
   {% endif %}
 
   {% if page == 'comparison' %}
-
     <div class="filter-field">
       <label for="measure">Medida</label>
       <select id="measure" name="medida">
@@ -64,7 +115,6 @@
         {% endfor %}
       </select>
     </div>
-
   {% else %}
     <input type="hidden" name="medida" value="{{ measure }}">
   {% endif %}
@@ -77,6 +127,11 @@
 <div class="scope-line">
   <span class="status-dot"></span>
   Recorte ativo:
-  <strong>{{ scope_label }}</strong>
-  <span class="scope-count">{{ active_rows|fmt }} registros time-partida · {{ source.date_min|fmt }} a {{ source.date_max|fmt }}</span>
+  {% if page == 'clustering_part3' %}
+    <strong>Todos os 30 times da NBA ({{ league_modes[league_mode] }})</strong>
+    <span class="scope-count">{{ source.original_rows|fmt }} registros time-partida na origem · {{ source.date_min|fmt }} a {{ source.date_max|fmt }}</span>
+  {% else %}
+    <strong>{{ scope_label }}</strong>
+    <span class="scope-count">{{ active_rows|fmt }} registros time-partida · {{ source.date_min|fmt }} a {{ source.date_max|fmt }}</span>
+  {% endif %}
 </div>

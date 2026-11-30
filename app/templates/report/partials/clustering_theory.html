@@ -1,0 +1,114 @@
+<section class="panel prose">
+  <h2>Fundamentação Teórica — Como funciona o K-Means</h2>
+  <p>
+    Embora utilizemos bibliotecas consolidadas em Python (<code>scikit-learn</code>), compreender os fundamentos matemáticos do <strong>K-Means</strong> é indispensável para escolher hiperparâmetros, preparar a escala das variáveis e interpretar criticamente os agrupamentos formados.
+  </p>
+
+  <div class="formula-grid">
+    <article>
+      <h3>1. O que é um centroide</h3>
+      <code>μₖ = (1 / |Cₖ|) × Σ xᵢ,  para xᵢ ∈ Cₖ</code>
+      <p>
+        O <strong>centroide</strong> $\boldsymbol{\mu}_k \in \mathbb{R}^p$ é o centro de massa (vetor de médias aritméticas) de todas as observações pertencentes ao cluster $C_k$ nas $p = 7$ variáveis analisadas (<code>PTS</code>, <code>REB</code>, <code>AST</code>, <code>STL</code>, <code>BLK</code>, <code>PF</code> e <code>FG3M</code>). Ele representa o “jogo prototípico” ou “perfil médio” daquele grupo, mesmo que nenhuma partida real coincida exatamente com todas as suas coordenadas.
+      </p>
+    </article>
+
+    <article>
+      <h3>2. Como a distância Euclidiana funciona</h3>
+      <code>d(xᵢ, μₖ) = √[ Σⱼ₌₁ᵖ (xᵢⱼ − μₖⱼ)² ]</code>
+      <p>
+        A semelhança entre uma partida $\mathbf{x}_i$ e um centroide $\boldsymbol{\mu}_k$ é medida pelo comprimento do segmento de reta que os une no espaço $\mathbb{R}^7$. Como a distância soma diferenças ao quadrado de todas as dimensões, variáveis com grandezas numéricas maiores (como <code>Pontos</code>, ~115/jogo) dominariam completamente variáveis de contagem baixa (como <code>Tocos</code>, ~5/jogo). Por isso, aplicamos previamente a padronização Z-score (<code>StandardScaler</code>), colocando as 7 variáveis em unidades de desvio padrão.
+      </p>
+    </article>
+
+    <article>
+      <h3>3. Como as observações são atribuídas aos clusters</h3>
+      <code>c(i) = argminₖ∈{1..K} ||xᵢ − μₖ||₂²</code>
+      <p>
+        No <strong>passo de atribuição</strong> (partição de Voronoi), mantendo os centroides fixos, cada partida (ou equipe) $\mathbf{x}_i$ é comparada aos $K$ centroides atuais e atribuída ao cluster cujo centroide está à <strong>menor distância Euclidiana</strong>. Isso divide o espaço das 7 variáveis em células convexas separadas por hiperplanos equidistantes.
+      </p>
+    </article>
+
+    <article>
+      <h3>4. Como os centroides são recalculados</h3>
+      <code>μₖ⁽ᵗ⁺¹⁾ = (1 / |Cₖ⁽ᵗ⁾|) × Σ xᵢ</code>
+      <p>
+        No <strong>passo de atualização</strong>, após todas as observações serem redistribuídas, a posição de cada centroide é recalculada como a média exata dos pontos atualmente alocados em $C_k^{(t)}$. Algebricamente, a média aritmética é o único ponto que minimiza a soma dos quadrados das distâncias Euclidianas dentro do grupo.
+      </p>
+    </article>
+
+    <article>
+      <h3>5. O que significa convergência</h3>
+      <code>Cₖ⁽ᵗ⁺¹⁾ = Cₖ⁽ᵗ⁾  ou  ||μₖ⁽ᵗ⁺¹⁾ − μₖ⁽ᵗ⁾||² &lt; ε</code>
+      <p>
+        O algoritmo de Lloyd alterna os passos de atribuição e recálculo. Como ambos os passos nunca aumentam a função de custo e o número de partições possíveis de $n$ elementos em $K$ grupos é finito ($K^n$), o algoritmo garante <strong>convergência</strong> em um número finito de iterações — encerrando quando nenhuma observação muda de cluster (ou quando o deslocamento dos centroides fica abaixo da tolerância $\varepsilon = 10^{-4}$).
+      </p>
+    </article>
+
+    <article>
+      <h3>6. O que é a função de custo do K-Means</h3>
+      <code>J(C, μ) = WCSS = Σₖ₌₁ᴷ Σ_{xᵢ ∈ Cₖ} ||xᵢ − μₖ||₂²</code>
+      <p>
+        A função objetivo $J$ — chamada de <strong>Inércia</strong> ou <em>Within-Cluster Sum of Squares</em> (WCSS) — mede a soma total das distâncias quadráticas entre cada observação e o centroide do seu respectivo cluster. Quanto menor o WCSS para um dado $K$, mais compactos e homogêneos internamente são os grupos formados.
+      </p>
+    </article>
+  </div>
+
+  <div class="callout compact">
+    <strong>7. Por que o resultado pode variar dependendo da inicialização?</strong>
+    <p>
+      O problema de minimizar o WCSS globalmente é <strong>NP-difícil</strong> e a superfície da função de custo $J$ não é convexa, possuindo múltiplos <strong>mínimos locais</strong>. O algoritmo de Lloyd é um método guloso de descida de coordenada: sorteios iniciais diferentes para os centroides $\boldsymbol{\mu}_1^{(0)}, \dots, \boldsymbol{\mu}_K^{(0)}$ podem conduzir a bacias de atração distintas e produzir agrupamentos finais diferentes. Para mitigar esse problema, utilizamos <code>init='k-means++'</code> (que afasta probabilisticamente os centroides iniciais proporcionalmente a $D(\mathbf{x})^2$), <code>n_init=10</code> (executando 10 inicializações independentes e escolhendo a de menor WCSS) e <code>random_state=42</code> (garantindo reprodutibilidade total).
+    </p>
+  </div>
+</section>
+
+{% if show_all_algorithms_theory %}
+  <section class="panel prose">
+    <h2>Teoria e Matemática dos 5 Algoritmos de Clustering Implementados</h2>
+    <p>
+      Na Parte 2 e na Parte 3, estendemos a descoberta de padrões para cinco famílias distintas de aprendizado não supervisionado: particionamento por centroide (<strong>K-Means</strong>), aglomeração hierárquica (<strong>Hierarchical Clustering</strong>), densidade espacial (<strong>DBSCAN</strong>), mistura probabilística (<strong>GMM</strong>) e teoria espectral de grafos (<strong>Spectral Clustering</strong>).
+    </p>
+
+    <div class="formula-grid">
+      <article>
+        <h3>1. K-Means (Particionamento por Centroides)</h3>
+        <code>min Σₖ₌₁ᴷ Σ_{xᵢ ∈ Cₖ} ||xᵢ − μₖ||₂²</code>
+        <p>
+          Particiona os dados em $K$ clusters esféricos de tamanhos equilibrados no espaço padronizado, minimizando a variância intra-cluster (WCSS). É rápido e altamente interpretável pelos seus centroides, mas assume fronteiras lineares (diagrama de Voronoi) e atribui obrigatoriamente até jogos extremos a algum grupo.
+        </p>
+      </article>
+
+      <article>
+        <h3>2. Hierarchical Clustering (Método de Ward)</h3>
+        <code>Δ(A, B) = [ (|A| · |B|) / (|A| + |B|) ] × ||μ_A − μ_B||₂²</code>
+        <p>
+          Constrói uma hierarquia ascendente (aglomerativa): inicia com cada partida/equipe em seu próprio cluster unitário e, a cada passo, funde o par de clusters $(A, B)$ que produz o <strong>menor aumento na soma total de quadrados intra-cluster</strong> $\Delta(A, B)$ (critério de mínima variância de Ward). Não depende de sorteio inicial (é 100% determinístico) e revela relações taxonômicas entre perfis de jogo.
+        </p>
+      </article>
+
+      <article>
+        <h3>3. DBSCAN (Agrupamento Baseado em Densidade)</h3>
+        <code>N_ε(x) = { y ∈ D | ||x − y||₂ ≤ ε },  |N_ε(x)| ≥ minPts</code>
+        <p>
+          Define clusters como regiões contínuas de alta densidade separadas por regiões vazias ou esparsas. Um ponto $\mathbf{x}$ é um <strong>ponto central (core point)</strong> se sua vizinhança de raio $\varepsilon$ contém ao menos <code>min_samples</code> observações. Clusters crescem conectando pontos centrais mutuamente alcançáveis. Partidas isoladas que não pertencem à vizinhança de nenhum núcleo recebem o rótulo <code>-1</code> (<strong>ruído / jogos atípicos</strong>), sem distorcer os grupos principais.
+        </p>
+      </article>
+
+      <article>
+        <h3>4. Gaussian Mixture Model — GMM (Mistura de Gaussianas)</h3>
+        <code>p(x) = Σₖ₌₁ᴷ πₖ · 𝒩(x | μₖ, Σₖ),   Σₖ πₖ = 1</code>
+        <p>
+          Modela a distribuição das 7 variáveis como uma combinação probabilística de $K$ normais multivariadas, cada uma com peso $\pi_k$, vetor de médias $\boldsymbol{\mu}_k$ e matriz de covariância completa $\boldsymbol{\Sigma}_k$. Estimado pelo algoritmo <strong>EM (Expectation-Maximization)</strong>: no passo E, calcula a probabilidade a posteriori $\gamma_{ik} = P(z_i = k \mid \mathbf{x}_i)$; no passo M, atualiza $\pi_k, \boldsymbol{\mu}_k, \boldsymbol{\Sigma}_k$ maximizando a log-verossimilhança. Permite clusters elipsoidais com correlações internas entre variáveis (ex.: relação entre <code>PTS</code> e <code>AST</code>).
+        </p>
+      </article>
+
+      <article>
+        <h3>5. Spectral Clustering (Teoria Espectral de Grafos)</h3>
+        <code>L = D − W,   L · v = λ · D · v</code>
+        <p>
+          Constrói um grafo de similaridade onde cada observação é um vértice e a matriz de adjacência $W_{ij}$ conecta os vizinhos mais próximos no espaço $\mathbb{R}^7$. A partir da matriz de graus $D_{ii} = \sum_j W_{ij}$, calcula o <strong>Laplaciano do grafo</strong> $L = D - W$ e extrai os $K$ autovetores associados aos menores autovalores não nulos. As observações são projetadas nesse subespaço espectral de baixa dimensão e agrupadas via K-Means, capturando estruturas baseadas em conectividade de vizinhança.
+        </p>
+      </article>
+    </div>
+  </section>
+{% endif %}

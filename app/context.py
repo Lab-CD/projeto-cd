@@ -8,16 +8,39 @@ from analytics.charts import (
     build_histogram,
     build_timeline,
 )
+from analytics.clustering import (
+    CLUSTERING_ALGORITHMS,
+    aggregate_team_profiles,
+    analyze_league_questions,
+    compare_all_algorithms,
+    evaluate_across_k,
+    prepare_full_league_dataset,
+)
+from analytics.clustering_charts import (
+    build_algorithms_comparison_chart,
+    build_cluster_boxplot,
+    build_cluster_counts_bar,
+    build_cluster_histogram,
+    build_cluster_pca_scatter,
+    build_cluster_radar,
+    build_cluster_scatter,
+    build_cluster_timeline,
+    build_k_comparison_chart,
+)
 from analytics.data import load_dataset, prepare_dataset, source_metadata
 from analytics.descriptive import describe_by_team, describe_series, standardized_team_means
 from analytics.outliers import METHODS, detect_outliers
 from analytics.quality import audit_quality
 from analytics.schema import SCHEMA, dictionary_rows
 from app.formatting import chart_html, table_html
-from config import IQR_FACTOR, TEAMS, VARIABLES
+from config import CLUSTER_K_VALUES, IQR_FACTOR, TEAMS, VARIABLES
 
 BOTH_TEAMS = "ambos"
 BOTH_TEAMS_LABEL = "Chicago Bulls e Minnesota Timberwolves"
+LEAGUE_MODES = {
+    "equipes": "Perfil das 30 equipes da NBA (médias na temporada)",
+    "partidas": "Todas as 2.238 partidas da liga",
+}
 
 MEASURES = {
     "mean": "Média",
@@ -74,11 +97,16 @@ def load_project(csv_path):
                     team_rows[variable], method
                 )
 
+    _, league_prepared = prepare_full_league_dataset(original)
+    team_profiles = aggregate_team_profiles(league_prepared)
+
     return {
         "original": original,
         "raw": raw,
         "prepared": prepared,
         "df": cleaned,
+        "league_df": league_prepared,
+        "team_profiles": team_profiles,
         "transformations": transformations,
         "quality": quality,
         "summaries": summaries,
@@ -87,7 +115,17 @@ def load_project(csv_path):
     }
 
 
-def base_context(project, team_id, variable, method, measure):
+def base_context(
+    project,
+    team_id,
+    variable,
+    method,
+    measure,
+    k=3,
+    algorithm="kmeans",
+    variable_y="assistencias",
+    league_mode="equipes",
+):
     if team_id == BOTH_TEAMS:
         visible_teams = TEAMS
         scope_label = BOTH_TEAMS_LABEL
@@ -104,10 +142,17 @@ def base_context(project, team_id, variable, method, measure):
         "schema": SCHEMA,
         "methods": METHODS,
         "measures": MEASURES,
+        "algorithms": CLUSTERING_ALGORITHMS,
+        "k_values": CLUSTER_K_VALUES,
+        "league_modes": LEAGUE_MODES,
         "selected_team": team_id,
         "variable": variable,
+        "variable_y": variable_y,
         "method": method,
         "measure": measure,
+        "k": int(k),
+        "algorithm": algorithm,
+        "league_mode": league_mode,
         "source": project["source"],
         "scope_label": scope_label,
         "active_rows": active_rows,
@@ -618,3 +663,190 @@ def full_report_context(project, context):
     report["variable_chapters"] = variable_chapters
     report["all_outlier_occurrences"] = table_html(pd.DataFrame(all_occurrences))
     return report
+
+
+def _centroids_dataframe(cluster_result):
+    rows = []
+    for variable in VARIABLES:
+        meta = SCHEMA[variable]
+        for measure_name, source_key, unit_label in [
+            ("Média (Centroide)", "means", meta["unit"]),
+            ("Mediana", "medians", meta["unit"]),
+            ("IQR", "iqrs", meta["unit"]),
+            ("Centroide padronizado (Z-score)", "z_means", "desvios padrão (adimensional)"),
+        ]:
+            row = {
+                "Variável": meta["label"],
+                "Medida": measure_name,
+                "Unidade": unit_label,
+            }
+            for summary in cluster_result["clusters"]:
+                row[f"{summary['name']} (n={summary['count']})"] = summary[source_key][variable]
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def _cluster_observations_dataframe(cluster_result, is_team_profile=False):
+    df = cluster_result["data"].copy()
+    rows = []
+    if is_team_profile:
+        ordered = df.sort_values(["cluster_id", "pontos"], ascending=[True, False])
+        for _, item in ordered.iterrows():
+            row = {
+                "Cluster": item["cluster_name"],
+                "Equipe": item["time"],
+                "Sigla": item["sigla"],
+                "Grupo 5": bool(item["grupo_5"]),
+                "Jogos": int(item["jogos"]),
+                "Vitórias": int(item["vitorias"]),
+                "Aproveitamento (%)": float(item["aproveitamento_vitorias"]),
+            }
+            for variable in VARIABLES:
+                row[f"{SCHEMA[variable]['label']} ({SCHEMA[variable]['unit']})"] = float(item[variable])
+            rows.append(row)
+    else:
+        ordered = df.sort_values(["cluster_id", "data_partida"], ascending=[True, False])
+        for row_id, item in ordered.iterrows():
+            row = {
+                "Cluster": item["cluster_name"],
+                "Equipe": str(item["time"]),
+                "Data": item["data_partida"],
+                "Confronto": str(item["confronto"]),
+                "Resultado": "Vitória" if int(item["venceu"]) == 1 else "Derrota",
+                "Linha CSV": int(row_id),
+            }
+            for variable in VARIABLES:
+                row[f"{SCHEMA[variable]['label']} ({SCHEMA[variable]['unit']})"] = item[variable]
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def _render_cluster_bundle(cluster_result, k_eval, variable, variable_y, is_team_profile=False):
+    scatter_y = variable_y if variable_y != variable else (
+        "assistencias" if variable != "assistencias" else "pontos"
+    )
+    return {
+        "cluster_result": cluster_result,
+        "k_eval": k_eval,
+        "scatter_y": scatter_y,
+        "scatter_chart": chart_html(
+            build_cluster_scatter(cluster_result, variable, scatter_y, is_team_profile=is_team_profile)
+        ),
+        "pca_chart": chart_html(
+            build_cluster_pca_scatter(cluster_result, is_team_profile=is_team_profile)
+        ),
+        "boxplot_chart": chart_html(
+            build_cluster_boxplot(cluster_result, variable)
+        ),
+        "radar_chart": chart_html(
+            build_cluster_radar(cluster_result)
+        ),
+        "histogram_chart": chart_html(
+            build_cluster_histogram(cluster_result, variable)
+        ),
+        "timeline_chart": chart_html(
+            build_cluster_timeline(cluster_result, variable, is_team_profile=is_team_profile)
+        ),
+        "counts_bar_chart": chart_html(
+            build_cluster_counts_bar(cluster_result, is_team_profile=is_team_profile)
+        ),
+        "k_comparison_chart": chart_html(
+            build_k_comparison_chart(k_eval)
+        ),
+        "centroids_table": table_html(_centroids_dataframe(cluster_result)),
+        "k_comparison_table": table_html(k_eval["table"]),
+        "observations_table": table_html(
+            _cluster_observations_dataframe(cluster_result, is_team_profile=is_team_profile)
+        ),
+    }
+
+
+def clustering_part1_context(project, context):
+    visible_teams = context["visible_teams"]
+    scope_df = project["df"].loc[project["df"]["time_id"].isin(visible_teams)].copy()
+    k = context["k"]
+    variable = context["variable"]
+    variable_y = context["variable_y"]
+
+    k_eval = evaluate_across_k(scope_df, VARIABLES, algorithm="kmeans", k_values=CLUSTER_K_VALUES)
+    active_result = k_eval["by_k"][k]
+    return _render_cluster_bundle(active_result, k_eval, variable, variable_y, is_team_profile=False)
+
+
+def clustering_part2_context(project, context):
+    visible_teams = context["visible_teams"]
+    scope_df = project["df"].loc[project["df"]["time_id"].isin(visible_teams)].copy()
+    k = context["k"]
+    algorithm = context["algorithm"]
+    variable = context["variable"]
+    variable_y = context["variable_y"]
+
+    algo_comparison = compare_all_algorithms(scope_df, VARIABLES, k_values=CLUSTER_K_VALUES)
+    k_eval = evaluate_across_k(scope_df, VARIABLES, algorithm=algorithm, k_values=CLUSTER_K_VALUES)
+    active_result = algo_comparison["results"][(algorithm, k)]
+
+    bundle = _render_cluster_bundle(active_result, k_eval, variable, variable_y, is_team_profile=False)
+    bundle.update({
+        "algo_comparison": algo_comparison,
+        "algorithms_table": table_html(algo_comparison["table"]),
+        "algorithms_chart": chart_html(build_algorithms_comparison_chart(algo_comparison)),
+        "best_algo_config": algo_comparison["best_config"],
+    })
+    return bundle
+
+
+def clustering_part3_context(project, context):
+    k = context["k"]
+    algorithm = context["algorithm"]
+    variable = context["variable"]
+    variable_y = context["variable_y"]
+    league_mode = context["league_mode"]
+    is_team_profile = league_mode == "equipes"
+
+    team_profiles = project["team_profiles"]
+    team_algo_comparison = compare_all_algorithms(team_profiles, VARIABLES, k_values=CLUSTER_K_VALUES)
+    team_k_eval = evaluate_across_k(team_profiles, VARIABLES, algorithm=algorithm, k_values=CLUSTER_K_VALUES)
+    team_active_result = team_algo_comparison["results"][(algorithm, k)]
+    questions = analyze_league_questions(team_profiles, team_active_result)
+
+    if is_team_profile:
+        active_result = team_active_result
+        active_k_eval = team_k_eval
+        active_algo_comparison = team_algo_comparison
+    else:
+        league_df = project["league_df"]
+        active_algo_comparison = compare_all_algorithms(league_df, VARIABLES, k_values=CLUSTER_K_VALUES)
+        active_k_eval = evaluate_across_k(league_df, VARIABLES, algorithm=algorithm, k_values=CLUSTER_K_VALUES)
+        active_result = active_algo_comparison["results"][(algorithm, k)]
+
+    bundle = _render_cluster_bundle(
+        active_result, active_k_eval, variable, variable_y, is_team_profile=is_team_profile
+    )
+
+    win_pct_rows = [
+        {
+            "Cluster": item["cluster_name"],
+            "Perfil identificado": item["profile_title"],
+            "Equipes (n)": item["count"],
+            "Aproveitamento médio de vitórias (%)": item["mean_win_pct"],
+            "Pontos médios (pontos/jogo)": item["mean_pts"],
+            "Assistências médias (assistências/jogo)": item["mean_ast"],
+            "Rebotes médios (rebotes/jogo)": item["mean_reb"],
+            "Equipes no grupo": item["teams"],
+        }
+        for item in questions["win_pct_by_cluster"]
+    ]
+
+    bundle.update({
+        "is_team_profile": is_team_profile,
+        "questions": questions,
+        "algo_comparison": active_algo_comparison,
+        "algorithms_table": table_html(active_algo_comparison["table"]),
+        "algorithms_chart": chart_html(build_algorithms_comparison_chart(active_algo_comparison)),
+        "best_algo_config": active_algo_comparison["best_config"],
+        "win_pct_cluster_table": table_html(pd.DataFrame(win_pct_rows)),
+        "teams_total": len(team_profiles),
+        "league_games_total": len(project["league_df"]),
+    })
+    return bundle
+

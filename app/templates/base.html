@@ -25,7 +25,8 @@
     {% set nav_groups = [
       ('Conhecer a base', ['overview', 'dictionary', 'preparation']),
       ('Avaliar a qualidade', ['quality']),
-      ('Analisar', ['descriptive', 'comparison']),
+      ('Analisar (Projeto 1)', ['descriptive', 'comparison']),
+      ('Clustering (Projeto 2)', ['clustering_part1', 'clustering_part2', 'clustering_part3']),
       ('Concluir', ['full_report']),
     ] %}
     {% set page_keys = pages.keys()|list %}
@@ -39,8 +40,12 @@
     {% set filter_query = {
       'time': selected_team,
       'variavel': variable,
+      'variavel_y': variable_y,
       'metodo': method,
       'medida': measure,
+      'k': k,
+      'algoritmo': algorithm,
+      'modo_liga': league_mode,
     } %}
 
     <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -136,7 +141,7 @@
           </ol>
         </header>
 
-        {% if page in ['overview', 'quality', 'descriptive', 'comparison', 'full_report'] %}
+        {% if page in ['overview', 'quality', 'descriptive', 'comparison', 'clustering_part1', 'clustering_part2', 'clustering_part3', 'full_report'] %}
           {% include 'components/filters.html' %}
         {% endif %}
 

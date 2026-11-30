@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+
+{% block heading %}
+  Parte 3 · Clustering de Todos os 30 Times da NBA
+{% endblock %}
+
+{% block description %}
+  Mudança de estratégia: aplicação de tudo o que foi desenvolvido nas Partes 1 e 2 usando toda a base de dados (30 equipes da NBA · 2.238 partidas), respondendo às questões norteadoras com ênfase no perfil das equipes.
+{% endblock %}
+
+{% block content %}
+  <section class="metrics-grid" aria-label="Dimensões da análise na liga inteira">
+    <article class="metric">
+      <span class="metric-label">EQUIPES NA LIGA</span>
+      <strong>{{ teams_total }}</strong>
+      <span>{{ league_games_total|fmt }} registros time-partida na base</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">ALGORITMO E CONFIGURAÇÃO</span>
+      <strong>{{ cluster_result.algorithm_name }}</strong>
+      <span>K = {{ cluster_result.k }} ({{ '30 equipes agregadas' if is_team_profile else '2.238 partidas' }})</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">SILHOUETTE SCORE ATUAL</span>
+      <strong>{{ cluster_result.metrics.silhouette|fmt(4) }}</strong>
+      <span>Davies-Bouldin: {{ cluster_result.metrics.davies_bouldin|fmt(3) }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">CORRELAÇÃO PTS × AST (LIGA)</span>
+      <strong>r = {{ questions.pts_ast_corr|fmt(3) }}</strong>
+      <span>PTS × FG3M: r = {{ questions.pts_fg3_corr|fmt(3) }}</span>
+    </article>
+  </section>
+
+  <section class="panel prose">
+    <h2>Respostas às Questões Norteadoras (Com Ênfase nos 30 Times da Liga)</h2>
+    <p>
+      Na Parte 3, ampliamos o escopo de Chicago Bulls e Minnesota Timberwolves para <strong>todas as 30 franquias da NBA</strong> presentes em <code>stats_times_regular_final.csv</code>. Abaixo respondemos criticamente a cada uma das perguntas formuladas no enunciado, com base no agrupamento ativo (<strong>{{ cluster_result.algorithm_name }}, K = {{ cluster_result.k }}</strong>):
+    </p>
+
+    <div class="note-grid two">
+      <article class="note-card">
+        <h3>1. Quais equipes possuem perfis estatísticos semelhantes?</h3>
+        {% for peer_info in questions.group_team_peers %}
+          <p>
+            <strong>{{ peer_info.team_name }} ({{ peer_info.short }})</strong> ficou alocado no
+            <strong>{{ peer_info.cluster_name }}</strong> ({{ peer_info.points|fmt }} PTS, {{ peer_info.rebounds|fmt }} REB, {{ peer_info.assists|fmt }} AST; aproveitamento de {{ peer_info.win_pct|fmt }}%).
+            <br>
+            <span class="small-copy">
+              <strong>3 franquias mais semelhantes (menor distância Euclidiana nas 7 variáveis):</strong>
+              {{ peer_info.nearest_teams|join(' · ') }}.
+            </span>
+          </p>
+        {% endfor %}
+      </article>
+
+      <article class="note-card">
+        <h3>2. Existem grupos de equipes ofensivamente semelhantes?</h3>
+        <p>
+          <strong>Sim.</strong> O agrupamento separa claramente um bloco de equipes de alto ritmo e eficiência ofensiva (liderado pelo <strong>Cluster 1</strong>), caracterizado por médias elevadas simultaneamente em pontuação, criação coletiva (assistências) e espaçamento de perímetro (cestas de três convertidas), em contraste com equipes de ritmo mais cadenciado ou foco em meia-quadra.
+        </p>
+        <p class="small-copy">
+          Na liga, a correlação entre pontuação média e cestas de três convertidas das 30 equipes é positiva (<strong>r = {{ questions.pts_fg3_corr|fmt(3) }}</strong>), confirmando que grupos ofensivamente semelhantes compartilham forte volume de arremessos de longa distância.
+        </p>
+      </article>
+
+      <article class="note-card">
+        <h3>3. Um time com muitos pontos também possui alto volume de assistências?</h3>
+        <p>
+          <strong>Em regra, sim — a correlação linear entre Pontos e Assistências nas 30 equipes é forte (r = {{ questions.pts_ast_corr|fmt(3) }}).</strong>
+          Equipes que movimentam mais a bola geram arremessos de maior probabilidade e lideram a produção ofensiva.
+        </p>
+        {% if questions.high_pts_low_ast %}
+          <p class="small-copy">
+            <strong>Exceções táticas (alta pontuação, mas assistências abaixo da média da liga):</strong>
+            {% for item in questions.high_pts_low_ast %}
+              {{ item.time }} ({{ item.sigla }}: {{ item.pontos|fmt }} PTS, {{ item.assistencias|fmt }} AST){% if not loop.last %}; {% endif %}
+            {% endfor %}, que dependem mais de jogadas individuais (<em>isolation</em>) e lances livres.
+          </p>
+        {% else %}
+          <p class="small-copy">
+            Todas as equipes de topo em pontuação na base também mantêm volume de assistências próximo ou acima da média da liga.
+          </p>
+        {% endif %}
+      </article>
+
+      <article class="note-card">
+        <h3>4. Quais equipes se destacam em rebotes, mas não necessariamente em pontuação?</h3>
+        {% if questions.rebound_specialists %}
+          <p>
+            Identificamos <strong>{{ questions.rebound_specialists|length }} equipes</strong> com volume de rebotes expressivamente acima da média da NBA ($Z_{\text{REB}} &gt; 0,25$), mas pontuação moderada ou abaixo da média ($Z_{\text{PTS}} &lt; 0,15$):
+          </p>
+          <ul>
+            {% for team in questions.rebound_specialists[:6] %}
+              <li>
+                <strong>{{ team.time }} ({{ team.sigla }})</strong> — <strong>{{ team.rebotes|fmt }}</strong> rebotes/jogo vs. {{ team.pontos|fmt }} pontos/jogo ({{ team.cluster }}).
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>
+            A correlação entre rebotes e pontos na liga é de <strong>r = {{ questions.pts_reb_corr|fmt(3) }}</strong>, mostrando que domínio de garrafão não garante, por si só, alta produção de pontos sem eficiência nos arremessos.
+          </p>
+        {% endif %}
+      </article>
+
+      <article class="note-card">
+        <h3>5. É possível identificar grupos de equipes equilibradas, ofensivas, defensivas ou atípicas?</h3>
+        <p>
+          <strong>Sim.</strong> O Radar Chart e a decomposição dos centroides mostram perfis táticos nítidos entre as 30 franquias:
+          (a) <strong>Equipes ofensivas</strong> (expansão em <code>PTS</code>, <code>AST</code> e <code>FG3M</code>);
+          (b) <strong>Equipes equilibradas</strong> (centroide próximo de $Z = 0$ nas 7 variáveis);
+          (c) <strong>Equipes físicas/defensivas</strong> (destaque em <code>STL</code>, <code>BLK</code>, <code>REB</code> e <code>PF</code>); e
+          (d) <strong>Equipes atípicas</strong> (detectadas pelo DBSCAN como ruído ou isoladas em clusters específicos por combinarem alto volume de faltas/perímetro com baixa conversão).
+        </p>
+      </article>
+
+      <article class="note-card">
+        <h3>6. Os agrupamentos encontrados realmente fazem sentido no contexto do basquete?</h3>
+        <p>
+          <strong>Sim, totalmente.</strong> Uma validação externa decisiva é cruzar os clusters encontrados — que usaram <em>apenas</em> as 7 variáveis de quadra, <strong>sem incluir vitórias ou derrotas</strong> — com o <strong>Aproveitamento de Vitórias (%)</strong> real das 30 equipes na temporada (tabela abaixo). Os clusters de maior eficiência ofensiva, distribuição coletiva e proteção de aro concentram as franquias de maior taxa de vitórias e classificação aos <em>playoffs</em>.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section class="panel prose">
+    <h2>Validação Esportiva Externa — Clusters vs. Aproveitamento de Vitórias das 30 Equipes</h2>
+    <p>
+      A tabela abaixo demonstra a coerência prática do agrupamento no basquete, relacionando cada cluster de equipes com sua taxa média de vitórias na temporada e a lista nominal das franquias:
+    </p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Aproveitamento de vitórias e equipes por cluster na NBA">
+      {{ win_pct_cluster_table }}
+    </div>
+  </section>
+
+  {% include 'report/partials/clustering_results.html' %}
+
+  <div class="tabs" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Seções da Parte 3 (Todos os Times)">
+      <button class="tab" role="tab" id="tab-p3-graficos" aria-controls="painel-p3-graficos" aria-selected="true">
+        Os 7 Gráficos na Liga ({{ '30 Equipes' if is_team_profile else '2.238 Partidas' }})
+      </button>
+      <button class="tab" role="tab" id="tab-p3-algoritmos" aria-controls="painel-p3-algoritmos" aria-selected="false" tabindex="-1">
+        Comparação dos 5 Algoritmos na Liga
+      </button>
+      <button class="tab" role="tab" id="tab-p3-tabelas" aria-controls="painel-p3-tabelas" aria-selected="false" tabindex="-1">
+        Tabela dos 30 Times &amp; Centroides
+      </button>
+      <button class="tab" role="tab" id="tab-p3-teoria" aria-controls="painel-p3-teoria" aria-selected="false" tabindex="-1">
+        Teoria dos 5 Algoritmos
+      </button>
+    </div>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-graficos" aria-labelledby="tab-p3-graficos">
+      {% include 'report/partials/clustering_charts_block.html' %}
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-algoritmos" aria-labelledby="tab-p3-algoritmos" hidden>
+      <div class="panel prose">
+        <h2>Comparação dos 5 Algoritmos em Toda a Base ({{ '30 Equipes' if is_team_profile else '2.238 Partidas' }})</h2>
+        <div class="chart">{{ algorithms_chart }}</div>
+        <div class="callout compact">
+          <strong>Melhor configuração na liga completa:</strong>
+          <p>
+            No escopo atual ({{ league_modes[league_mode] }}), a maior separação pelo critério de Silhouette foi alcançada por
+            <strong>{{ best_algo_config['Algoritmo'] }} (K = {{ best_algo_config['K / Escala'] }})</strong> com Silhouette Score =
+            <strong>{{ best_algo_config['Silhouette Score']|fmt(4) }}</strong>.
+          </p>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela comparativa dos 5 algoritmos na liga">
+          {{ algorithms_table }}
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-tabelas" aria-labelledby="tab-p3-tabelas" hidden>
+      <div class="panel prose">
+        <h2>Centroides e Medidas Descritivas por Cluster na Liga ({{ cluster_result.algorithm_name }}, K = {{ cluster_result.k }})</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Centroides por cluster na liga">
+          {{ centroids_table }}
+        </div>
+      </div>
+
+      <div class="panel prose">
+        <h2>{{ 'Classificação das 30 Equipes da NBA por Cluster' if is_team_profile else 'Partidas da Liga Classificadas por Cluster' }}</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Observações da liga classificadas por cluster">
+          {{ observations_table }}
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-teoria" aria-labelledby="tab-p3-teoria" hidden>
+      {% with show_all_algorithms_theory=True %}
+        {% include 'report/partials/clustering_theory.html' %}
+      {% endwith %}
+    </section>
+  </div>
+{% endblock %}

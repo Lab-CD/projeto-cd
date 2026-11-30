@@ -1,0 +1,51 @@
+<section class="panel prose">
+  <h2>Perfis identificados nos clusters ({{ cluster_result.algorithm_name }} · K = {{ cluster_result.k }})</h2>
+  <p>
+    Cada cartão abaixo sintetiza um agrupamento encontrado no espaço padronizado das sete variáveis
+    (<strong>Pontos, Rebotes, Assistências, STL, BLK, PF e FG3M</strong>). Os grupos são ordenados de forma determinística pela média de pontuação para facilitar a comparação entre valores de $K$ e entre algoritmos.
+  </p>
+
+  <div class="cluster-banner-list">
+    {% for cluster in cluster_result.clusters %}
+      <article class="cluster-banner" style="--cluster-color: {{ cluster.color }}">
+        <div class="cluster-banner-header">
+          <strong>{{ cluster.profile_title }}</strong>
+          <span class="chip">{{ cluster.count }} {{ 'equipes' if is_team_profile else 'partidas' }} ({{ cluster.percentage|fmt }}%)</span>
+        </div>
+        <p>{{ cluster.profile_description }}</p>
+        <div class="cluster-mini-stats">
+          <span><strong>PTS:</strong> {{ cluster.means.pontos|fmt }}</span>
+          <span><strong>REB:</strong> {{ cluster.means.rebotes|fmt }}</span>
+          <span><strong>AST:</strong> {{ cluster.means.assistencias|fmt }}</span>
+          <span><strong>STL:</strong> {{ cluster.means.roubos_bola|fmt }}</span>
+          <span><strong>BLK:</strong> {{ cluster.means.tocos|fmt }}</span>
+          <span><strong>PF:</strong> {{ cluster.means.faltas_pessoais|fmt }}</span>
+          <span><strong>FG3M:</strong> {{ cluster.means.cestas_tres_convertidas|fmt }}</span>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel prose">
+  <h2>Destaques obrigatórios por padrão de desempenho</h2>
+  <p>
+    Conforme exigido no enunciado, identificamos automaticamente qual cluster lidera cada dimensão tática fundamental do basquete e qual grupo apresenta comportamento intermediário (equilibrado) nas variáveis analisadas:
+  </p>
+  <div class="note-grid two">
+    {% for item in cluster_result.highlights %}
+      <article class="note-card highlight-card" style="border-left: 4px solid {{ item.cluster_color }}">
+        <h3>{{ item.title }}</h3>
+        <p>
+          <strong>{{ item.cluster_name }}</strong> ({{ item.count }} {{ 'equipes' if is_team_profile else 'partidas' }}) ·
+          {% if item.key == 'equilibrado' %}
+            Distância média do centroide à média global: <strong>{{ item.mean_value|fmt }}</strong> {{ item.unit }} (média de {{ item.median_value|fmt }} pontos/jogo).
+          {% else %}
+            Média de <strong>{{ item.mean_value|fmt }} {{ item.unit }}</strong> (mediana {{ item.median_value|fmt }}; Z-score médio do centroide: {{ item.z_value|fmt }}).
+          {% endif %}
+        </p>
+        <p class="small-copy">{{ item.description }}</p>
+      </article>
+    {% endfor %}
+  </div>
+</section>

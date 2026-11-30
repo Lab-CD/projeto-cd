@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+
+{% block heading %}
+  Parte 2 · Comparação dos 5 Algoritmos de Clustering
+{% endblock %}
+
+{% block description %}
+  Implementação completa da Parte 1 usando Hierarchical Clustering, DBSCAN, Gaussian Mixture Model (GMM), Spectral Clustering e K-Means, com painel comparativo para tomada de decisões e fundamentação matemática dos 5 métodos.
+{% endblock %}
+
+{% block content %}
+  <section class="metrics-grid" aria-label="Indicadores do algoritmo selecionado na Parte 2">
+    <article class="metric">
+      <span class="metric-label">ALGORITMO SELECIONADO</span>
+      <strong>{{ cluster_result.algorithm_name }}</strong>
+      <span>Configuração K = {{ cluster_result.k }} ({{ cluster_result.n_clusters_found }} clusters ativos)</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">SILHOUETTE SCORE ATUAL</span>
+      <strong>{{ cluster_result.metrics.silhouette|fmt(4) }}</strong>
+      <span>Sem ruído: {{ cluster_result.metrics.silhouette_clean|fmt(4) }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">RUÍDO / ATÍPICOS (DBSCAN)</span>
+      <strong>{{ cluster_result.noise_count }}</strong>
+      <span>{{ cluster_result.noise_percentage|fmt }}% das {{ cluster_result.n }} partidas</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">MELHOR GERAL (5 ALGORITMOS)</span>
+      <strong>{{ best_algo_config['Algoritmo'] }}</strong>
+      <span>K = {{ best_algo_config['K / Escala'] }} · Silhouette {{ best_algo_config['Silhouette Score']|fmt(4) }}</span>
+    </article>
+  </section>
+
+  <section class="panel prose">
+    <h2>Painel Comparativo dos 5 Algoritmos para Tomada de Decisão</h2>
+    <p>
+      Executamos os cinco algoritmos solicitados — <strong>K-Means</strong>, <strong>Hierarchical Clustering (Ward)</strong>, <strong>DBSCAN</strong>, <strong>Gaussian Mixture Model (GMM)</strong> e <strong>Spectral Clustering</strong> — em todas as configurações $K \in \{2, 3, 4\}$ sobre o recorte de <strong>{{ scope_label }}</strong> ({{ cluster_result.n }} partidas). Utilize o seletor de <em>Algoritmo</em> e <em>Clusters (K)</em> no topo da página para inspecionar detalhadamente qualquer método.
+    </p>
+    <div class="chart">{{ algorithms_chart }}</div>
+    <div class="callout compact">
+      <strong>Recomendação para Tomada de Decisão ({{ scope_label }}):</strong>
+      <p>
+        A configuração com maior <em>Silhouette Score</em> global foi <strong>{{ best_algo_config['Algoritmo'] }} (K = {{ best_algo_config['K / Escala'] }})</strong>, alcançando <strong>{{ best_algo_config['Silhouette Score']|fmt(4) }}</strong> (índice de Davies-Bouldin = {{ best_algo_config['Davies-Bouldin (↓ melhor)']|fmt(3) }}).
+        Enquanto o <strong>DBSCAN</strong> é ideal quando o objetivo é isolar partidas extremas/atípicas (ruído) do núcleo denso de jogos regulares, o <strong>K-Means</strong>, o <strong>Hierarchical Clustering (Ward)</strong>, o <strong>GMM</strong> e o <strong>Spectral Clustering</strong> particionam integralmente a temporada em arquétipos táticos bem definidos (alta produção ofensiva, equilíbrio e jogos físicos/defensivos).
+      </p>
+    </div>
+  </section>
+
+  {% with is_team_profile=False %}
+    {% include 'report/partials/clustering_results.html' %}
+  {% endwith %}
+
+  <div class="tabs" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Seções da Parte 2 (5 Algoritmos)">
+      <button class="tab" role="tab" id="tab-p2-comparacao" aria-controls="painel-p2-comparacao" aria-selected="true">
+        Matriz de Decisão (5 Algoritmos)
+      </button>
+      <button class="tab" role="tab" id="tab-p2-graficos" aria-controls="painel-p2-graficos" aria-selected="false" tabindex="-1">
+        Os 7 Gráficos ({{ cluster_result.algorithm_name }})
+      </button>
+      <button class="tab" role="tab" id="tab-p2-tabelas" aria-controls="painel-p2-tabelas" aria-selected="false" tabindex="-1">
+        Centroides &amp; Partidas
+      </button>
+      <button class="tab" role="tab" id="tab-p2-teoria" aria-controls="painel-p2-teoria" aria-selected="false" tabindex="-1">
+        Teoria dos 5 Algoritmos
+      </button>
+    </div>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p2-comparacao" aria-labelledby="tab-p2-comparacao">
+      <div class="panel prose">
+        <h2>Tabela Comparativa Completa — Todos os 5 Algoritmos (K = 2, 3 e 4)</h2>
+        <p>
+          A matriz abaixo permite comparar simultaneamente coesão/separação (<strong>Silhouette Score</strong>, maior é melhor), compacidade relativa (<strong>Davies-Bouldin</strong>, menor é melhor), razão de variância entre/dentro dos grupos (<strong>Calinski-Harabasz</strong>, maior é melhor) e quantidade de ruído sinalizado:
+        </p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Comparação de todos os 5 algoritmos de clustering">
+          {{ algorithms_table }}
+        </div>
+      </div>
+
+      <div class="panel prose">
+        <h2>Parâmetros Ativos e Comparação de K para {{ cluster_result.algorithm_name }}</h2>
+        <dl class="parameter-list">
+          {% for key, value in cluster_result.parameters.items() %}
+            <dt>{{ key }}</dt>
+            <dd>{{ value }}</dd>
+          {% endfor %}
+        </dl>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Evolução de K para o algoritmo selecionado">
+          {{ k_comparison_table }}
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p2-graficos" aria-labelledby="tab-p2-graficos" hidden>
+      {% with is_team_profile=False %}
+        {% include 'report/partials/clustering_charts_block.html' %}
+      {% endwith %}
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p2-tabelas" aria-labelledby="tab-p2-tabelas" hidden>
+      <div class="panel prose">
+        <h2>Centroides e Estatísticas por Cluster · {{ cluster_result.algorithm_name }} (K = {{ cluster_result.k }})</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Centroides por cluster do algoritmo selecionado">
+          {{ centroids_table }}
+        </div>
+      </div>
+      <div class="panel prose">
+        <h2>Partidas Classificadas por {{ cluster_result.algorithm_name }} (K = {{ cluster_result.k }})</h2>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Partidas classificadas pelo algoritmo selecionado">
+          {{ observations_table }}
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p2-teoria" aria-labelledby="tab-p2-teoria" hidden>
+      {% with show_all_algorithms_theory=True %}
+        {% include 'report/partials/clustering_theory.html' %}
+      {% endwith %}
+    </section>
+  </div>
+{% endblock %}
