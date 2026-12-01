@@ -22,14 +22,7 @@
     <script src="{{ url_for('report.plotly_asset') }}"></script>
   </head>
   <body>
-    {% set nav_groups = [
-      ('Conhecer a base', ['overview', 'dictionary', 'preparation']),
-      ('Avaliar a qualidade', ['quality']),
-      ('Analisar', ['descriptive', 'comparison']),
-      ('Concluir', ['full_report']),
-    ] if active_project == 'project1' else [
-      ('Projeto 2 · Clustering', ['project2', 'clustering_part1', 'clustering_part2', 'clustering_part3']),
-    ] %}
+    {% set nav_groups = projects[active_project].groups %}
     {% set page_keys = projects[active_project].pages|list %}
     {% set current_step = page_keys.index(page) + 1 %}
     {% set current = namespace(group='') %}
@@ -93,7 +86,7 @@
 
       <div class="sidebar-bottom">
         <span class="status-dot"></span>
-        {{ 'Análise univariada' if active_project == 'project1' else 'Descoberta de padrões' }}
+        {{ projects[active_project].status }}
         <p>
           {% if page == 'clustering_part3' %}
           Todas as {{ league_source.teams }} equipes da liga
@@ -188,6 +181,18 @@
     </div>
 
     <script>
+      document.querySelectorAll('[data-project-picker]').forEach(function (picker) {
+        document.addEventListener('click', function (event) {
+          if (picker.open && !picker.contains(event.target)) { picker.open = false; }
+        });
+        picker.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape' && picker.open) {
+            picker.open = false;
+            picker.querySelector('summary').focus();
+          }
+        });
+      });
+
       document.querySelectorAll('[data-tabs]').forEach(function (group) {
         var tabs = Array.prototype.slice.call(group.querySelectorAll('[role="tab"]'));
         var panels = Array.prototype.slice.call(group.querySelectorAll('[role="tabpanel"]'));

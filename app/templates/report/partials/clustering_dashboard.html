@@ -1,3 +1,8 @@
+{% set compare_results = algo_comparison is defined %}
+{% set show_questions = page == 'clustering_part3' %}
+{% set unit_plural = 'equipes' if is_team_profile else 'partidas' %}
+{% set choice_label = 'Escolha de eps' if cluster_result.algorithm == 'dbscan' else 'Escolha de K' %}
+
 <section class="metrics-grid" aria-label="Indicadores do agrupamento">
   <article class="metric">
     <span class="metric-label">OBSERVAÇÕES AGRUPADAS</span>
@@ -5,70 +10,83 @@
     <span>{{ 'equipes (médias por jogo)' if is_team_profile else 'registros time-partida' }}</span>
   </article>
   <article class="metric">
-    <span class="metric-label">{{ cluster_result.algorithm_name }}</span>
+    <span class="metric-label">{{ cluster_result.algorithm_name|upper }}</span>
     <strong>{{ cluster_result.n_clusters_found }} grupos</strong>
     <span>{{ cluster_result.configuration }}</span>
   </article>
   <article class="metric">
-    <span class="metric-label">Silhouette Score</span>
+    <span class="metric-label">SILHOUETTE SCORE</span>
     <strong>{{ cluster_result.metrics.silhouette|fmt(4) }}</strong>
     <span>Davies-Bouldin: {{ cluster_result.metrics.davies_bouldin|fmt(3) }}</span>
   </article>
   <article class="metric">
     <span class="metric-label">COBERTURA</span>
     <strong>{{ cluster_result.coverage|fmt }}%</strong>
-    <span>{{ cluster_result.noise_count }} observações de ruído · {{ cluster_result.excluded_count }} incompletas excluídas</span>
+    <span>{{ cluster_result.noise_count }} de ruído · {{ cluster_result.excluded_count }} incompletas</span>
   </article>
 </section>
 
 {% include 'report/partials/clustering_methodology.html' %}
-{% if page == 'clustering_part3' %}
-  {% include 'report/partials/clustering_league_questions.html' %}
-{% else %}
-  <section class="panel prose">
-    <h2>O que os agrupamentos dizem sobre as equipes?</h2>
-    <p>A tabela mostra a proporção das partidas de cada equipe em cada grupo. Equipes com distribuições próximas compartilham padrões de desempenho no recorte, sem que todas as suas partidas sejam iguais.</p>
-    <div class="table-scroll" role="region" tabindex="0" aria-label="Distribuição de partidas por equipe e cluster">{{ team_cluster_table }}</div>
-    <p>Entre pontos e assistências, a correlação de Pearson por partida é <strong>r = {{ points_assists_correlation|fmt(3) }}</strong>. Uma associação positiva indica que as variáveis tendem a crescer juntas; não implica que isso aconteça em todos os jogos, nem demonstra causalidade.</p>
-  </section>
-{% endif %}
-{% include 'report/partials/clustering_results.html' %}
 
-{% set compare_results = algo_comparison is defined %}
 <div class="tabs" data-tabs>
   <div class="tab-list" role="tablist" aria-label="Resultados do clustering">
-    {% if compare_results %}<button class="tab" role="tab" id="tab-outcomes" aria-controls="panel-outcomes" aria-selected="true">Resultados dos 5 algoritmos</button>{% endif %}
-    <button class="tab" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="{{ 'false' if compare_results else 'true' }}" {% if compare_results %}tabindex="-1"{% endif %}>Gráficos</button>
-    <button class="tab" role="tab" id="tab-comparison" aria-controls="panel-comparison" aria-selected="false" tabindex="-1">Comparação e conclusão</button>
-    <button class="tab" role="tab" id="tab-tables" aria-controls="panel-tables" aria-selected="false" tabindex="-1">Estatísticas e observações</button>
-    <button class="tab" role="tab" id="tab-theory" aria-controls="panel-theory" aria-selected="false" tabindex="-1">Teoria</button>
+    {% if show_questions %}
+      <button class="tab" role="tab" id="tab-questions" aria-controls="panel-questions" aria-selected="true">Questões da liga</button>
+    {% endif %}
+    <button class="tab" role="tab" id="tab-profiles" aria-controls="panel-profiles" aria-selected="{{ 'false' if show_questions else 'true' }}" {% if show_questions %}tabindex="-1"{% endif %}>Perfis e destaques</button>
+    <button class="tab" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="false" tabindex="-1">Gráficos</button>
+    <button class="tab" role="tab" id="tab-choice" aria-controls="panel-choice" aria-selected="false" tabindex="-1">{{ choice_label }}</button>
+    <button class="tab" role="tab" id="tab-tables" aria-controls="panel-tables" aria-selected="false" tabindex="-1">Tabelas</button>
+    {% if compare_results %}
+      <button class="tab tab-shared" role="tab" id="tab-outcomes" aria-controls="panel-outcomes" aria-selected="false" tabindex="-1">Comparar algoritmos</button>
+    {% endif %}
+    <button class="tab tab-shared" role="tab" id="tab-theory" aria-controls="panel-theory" aria-selected="false" tabindex="-1">Teoria</button>
   </div>
-  {% if compare_results %}
-    <section class="tab-panel" role="tabpanel" id="panel-outcomes" aria-labelledby="tab-outcomes">
-      {% include 'report/partials/clustering_outcomes.html' %}
+
+  {% if show_questions %}
+    <section class="tab-panel" role="tabpanel" id="panel-questions" aria-labelledby="tab-questions">
+      {% include 'report/partials/clustering_league_questions.html' %}
     </section>
   {% endif %}
-  <section class="tab-panel" role="tabpanel" id="panel-charts" aria-labelledby="tab-charts" {% if compare_results %}hidden{% endif %}>
+
+  <section class="tab-panel" role="tabpanel" id="panel-profiles" aria-labelledby="tab-profiles" {% if show_questions %}hidden{% endif %}>
+    {% include 'report/partials/clustering_results.html' %}
+  </section>
+
+  <section class="tab-panel" role="tabpanel" id="panel-charts" aria-labelledby="tab-charts" hidden>
     {% include 'report/partials/clustering_charts_block.html' %}
   </section>
-  <section class="tab-panel" role="tabpanel" id="panel-comparison" aria-labelledby="tab-comparison" hidden>
+
+  <section class="tab-panel" role="tabpanel" id="panel-choice" aria-labelledby="tab-choice" hidden>
     {% include 'report/partials/clustering_comparison.html' %}
   </section>
+
   <section class="tab-panel" role="tabpanel" id="panel-tables" aria-labelledby="tab-tables" hidden>
     <section class="panel prose">
-      <h2>Médias dos grupos e estatísticas descritivas</h2>
-      <p>Média, mediana, desvio padrão amostral, IQR e média em Z-score para as sete variáveis. As médias dos grupos resumem as observações atribuídas; no DBSCAN não são centros usados pelo algoritmo, e no GMM podem diferir das médias probabilísticas estimadas.</p>
+      <div class="panel-heading">
+        <h2>Estatísticas por cluster</h2>
+        <span class="chip">{{ cluster_result.algorithm_name }} · {{ cluster_result.configuration }}</span>
+      </div>
+      <p>Média, mediana, desvio padrão amostral, IQR e média padronizada das sete variáveis em cada grupo.</p>
       <div class="table-scroll" role="region" tabindex="0" aria-label="Estatísticas por cluster">{{ centroids_table }}</div>
     </section>
     <section class="panel prose">
-      <h2>{{ 'Equipes' if is_team_profile else 'Partidas' }} por cluster</h2>
-      <p>A lista contém todas as {{ cluster_result.n|fmt }} observações analisadas, incluindo o ruído identificado pelo DBSCAN.</p>
+      <div class="panel-heading">
+        <h2>{{ 'Equipes' if is_team_profile else 'Partidas' }} por cluster</h2>
+        <span class="chip">{{ cluster_result.n|fmt }} {{ unit_plural }}</span>
+      </div>
+      <p>Todas as observações analisadas{% if cluster_result.noise_count %}, incluindo o ruído do DBSCAN{% endif %}. Valores das sete variáveis {{ 'em médias por jogo' if is_team_profile else 'por partida' }}.</p>
       <div class="table-scroll" role="region" tabindex="0" aria-label="Observações classificadas por cluster">{{ observations_table }}</div>
     </section>
   </section>
+
+  {% if compare_results %}
+    <section class="tab-panel" role="tabpanel" id="panel-outcomes" aria-labelledby="tab-outcomes" hidden>
+      {% include 'report/partials/clustering_outcomes.html' %}
+    </section>
+  {% endif %}
+
   <section class="tab-panel" role="tabpanel" id="panel-theory" aria-labelledby="tab-theory" hidden>
-    {% with show_all_algorithms_theory=(page != 'clustering_part1') %}
-      {% include 'report/partials/clustering_theory.html' %}
-    {% endwith %}
+    {% include 'report/partials/clustering_theory.html' %}
   </section>
 </div>

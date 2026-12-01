@@ -1,23 +1,20 @@
 <section class="panel prose">
-  <h2>Comparação das configurações · {{ cluster_result.algorithm_name }}</h2>
+  <div class="panel-heading">
+    <h2>{{ 'Comparação dos raios eps' if cluster_result.algorithm == 'dbscan' else 'Comparação entre K = 2, K = 3 e K = 4' }}</h2>
+    <span class="chip">{{ cluster_result.algorithm_name }}</span>
+  </div>
+  <p>Silhouette: <code>s(i) = [b(i) − a(i)] / max(a(i), b(i))</code>, de −1 a 1. Silhouette e Calinski-Harabasz: maior é melhor; Davies-Bouldin: menor é melhor.</p>
+  <div class="chart">{{ k_comparison_chart }}</div>
   <div class="table-scroll" role="region" tabindex="0" aria-label="Comparação das configurações">{{ k_comparison_table }}</div>
-  {% if k_eval.best_configuration %}
-    <p><strong>Escolha quantitativa: {{ k_eval.best_configuration }}</strong>, com Silhouette Score = {{ k_eval.best_silhouette|fmt(4) }}. É o maior valor entre as configurações válidas testadas para este método e recorte, indicando o melhor compromisso observado entre coesão e separação.</p>
-    {% if k_eval.best_silhouette < 0.25 %}<p>O valor é baixo: há sobreposição relevante entre os perfis. Esta escolha é exploratória e não prova a existência de grupos esportivos bem separados.</p>{% endif %}
-  {% else %}
-    <p><strong>Não há configuração válida para recomendação por Silhouette.</strong> Examine o número de grupos, a cobertura e os avisos; um único grupo ou apenas ruído não permitem calcular esse índice.</p>
-  {% endif %}
-  <p>Silhouette maior é melhor; Davies-Bouldin menor é melhor; Calinski-Harabasz maior é melhor. Nenhum deles prova relevância esportiva. A inércia só é comparada entre K-Means no mesmo recorte e normalmente cai ao aumentar K; sozinha, ela não escolhe a quantidade de grupos. A escolha final deve considerar os perfis, os tamanhos dos grupos e a finalidade da análise.</p>
 </section>
-{% if algo_comparison is defined %}
-  <section class="panel prose">
-    <h2>Comparação dos cinco algoritmos para tomada de decisão</h2>
-    <div class="chart">{{ algorithms_chart }}</div>
-    <div class="table-scroll" role="region" tabindex="0" aria-label="Comparação dos cinco algoritmos">{{ algorithms_table }}</div>
-    {% if best_algo_config %}
-      <p><strong>Recomendação entre configurações com cobertura integral:</strong> {{ best_algo_config['Algoritmo'] }} · {{ best_algo_config['Configuração'] }}, com Silhouette Score = {{ best_algo_config['Silhouette Score']|fmt(4) }}. É a melhor separação geométrica observada nessa população, entre ajustes que convergiram.</p>
-    {% else %}<p>Nenhuma configuração com cobertura integral permite recomendação por Silhouette.</p>{% endif %}
-    <p>Os quatro métodos com K usam a mesma população. O DBSCAN pode remover observações difíceis como ruído, então seu Silhouette não é diretamente comparável quando a cobertura difere. Para ele, avalie simultaneamente grupos formados, ruído e cobertura; não escolha apenas o maior índice.</p>
-    <p>K-Means oferece médias fáceis de interpretar; Ward oferece uma hierarquia; DBSCAN identifica regiões densas e ruído; GMM representa pertencimento probabilístico; Spectral explora a vizinhança. Os números dos clusters são rótulos locais ordenados por pontuação: Cluster 1 em dois ajustes não representa necessariamente as mesmas observações.</p>
-  </section>
-{% endif %}
+
+<section class="panel prose conclusion-panel">
+  <h2>Conclusão</h2>
+  {% if k_eval.best_configuration %}
+    <p><strong>Escolhemos {{ k_eval.best_configuration }}</strong>: maior Silhouette entre as configurações válidas ({{ k_eval.best_silhouette|fmt(4) }}), o melhor equilíbrio observado entre coesão e separação.</p>
+    {% if k_eval.best_silhouette < 0.25 %}<p>O valor é baixo: os perfis se sobrepõem e a escolha é exploratória, não prova de grupos esportivos bem separados.</p>{% endif %}
+  {% else %}
+    <p><strong>Não há configuração válida para recomendação por Silhouette.</strong> Um único grupo ou apenas ruído não permitem calcular o índice.</p>
+  {% endif %}
+  <p>A decisão final também considera o tamanho dos grupos e se os perfis fazem sentido no basquete.</p>
+</section>

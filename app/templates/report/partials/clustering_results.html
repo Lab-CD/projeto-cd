@@ -1,27 +1,28 @@
+{% set unit_plural = 'equipes' if is_team_profile else 'partidas' %}
 <section class="panel prose">
-  <h2>Perfis identificados · {{ cluster_result.algorithm_name }} · {{ cluster_result.configuration }}</h2>
-  <p>
-    Cada cartão abaixo sintetiza um agrupamento encontrado no espaço padronizado das sete variáveis
-    (<strong>Pontos, Rebotes, Assistências, STL, BLK, PF e FG3M</strong>). Os grupos são numerados pela média de pontuação decrescente. Essa ordem facilita a leitura, mas não estabelece correspondência entre ajustes.
-  </p>
+  <div class="panel-heading">
+    <h2>Perfis identificados</h2>
+    <span class="chip">{{ cluster_result.algorithm_name }} · {{ cluster_result.configuration }}</span>
+  </div>
+  <p>Grupos numerados pela média de pontos, da maior para a menor. A numeração não se mantém entre ajustes diferentes.</p>
 
   <div class="cluster-banner-list">
     {% for cluster in cluster_result.clusters %}
       <article class="cluster-banner" style="--cluster-color: {{ cluster.color }}">
         <div class="cluster-banner-header">
           <strong>{{ cluster.profile_title }}</strong>
-          <span class="chip">{{ cluster.count }} {{ 'equipes' if is_team_profile else 'partidas' }} ({{ cluster.percentage|fmt }}%)</span>
+          <span class="chip">{{ cluster.count }} {{ unit_plural }} · {{ cluster.percentage|fmt }}%</span>
         </div>
         <p>{{ cluster.profile_description }}</p>
-        <div class="cluster-mini-stats">
-          <span><strong>PTS:</strong> {{ cluster.means.pontos|fmt }}</span>
-          <span><strong>REB:</strong> {{ cluster.means.rebotes|fmt }}</span>
-          <span><strong>AST:</strong> {{ cluster.means.assistencias|fmt }}</span>
-          <span><strong>STL:</strong> {{ cluster.means.roubos_bola|fmt }}</span>
-          <span><strong>BLK:</strong> {{ cluster.means.tocos|fmt }}</span>
-          <span><strong>PF:</strong> {{ cluster.means.faltas_pessoais|fmt }}</span>
-          <span><strong>FG3M:</strong> {{ cluster.means.cestas_tres_convertidas|fmt }}</span>
-        </div>
+        <dl class="cluster-mini-stats">
+          <div><dt>PTS</dt><dd>{{ cluster.means.pontos|fmt }}</dd></div>
+          <div><dt>REB</dt><dd>{{ cluster.means.rebotes|fmt }}</dd></div>
+          <div><dt>AST</dt><dd>{{ cluster.means.assistencias|fmt }}</dd></div>
+          <div><dt>STL</dt><dd>{{ cluster.means.roubos_bola|fmt }}</dd></div>
+          <div><dt>BLK</dt><dd>{{ cluster.means.tocos|fmt }}</dd></div>
+          <div><dt>PF</dt><dd>{{ cluster.means.faltas_pessoais|fmt }}</dd></div>
+          <div><dt>FG3M</dt><dd>{{ cluster.means.cestas_tres_convertidas|fmt }}</dd></div>
+        </dl>
       </article>
     {% endfor %}
   </div>
@@ -29,21 +30,17 @@
 
 <section class="panel prose">
   <h2>Destaques por padrão de desempenho</h2>
-  <p>
-    Identificamos os maiores valores médios entre os grupos reais. O mesmo grupo pode liderar mais de uma variável. “Equilibrado” indica apenas o centro mais próximo da média global e não uma garantia de equilíbrio tático ou de homogeneidade entre seus integrantes. Ruído é excluído desses destaques.
-  </p>
-  <div class="note-grid two">
+  <p>Grupo real com a maior média em cada variável; “equilibrado” é o centro mais próximo da média global. Ruído fica de fora.</p>
+  <div class="highlight-grid">
     {% for item in cluster_result.highlights %}
-      <article class="note-card highlight-card" style="border-left: 4px solid {{ item.cluster_color }}">
+      <article class="highlight-card" style="--cluster-color: {{ item.cluster_color }}">
         <h3>{{ item.title }}</h3>
-        <p>
-          <strong>{{ item.cluster_name }}</strong> ({{ item.count }} {{ 'equipes' if is_team_profile else 'partidas' }}) ·
-          {% if item.key == 'equilibrado' %}
-            Proximidade à média global: <strong>{{ item.mean_value|fmt }}</strong> {{ item.unit }} (média de {{ item.median_value|fmt }} pontos/jogo).
-          {% else %}
-            Média de <strong>{{ item.mean_value|fmt }} {{ item.unit }}</strong> (mediana {{ item.median_value|fmt }}; Z-score médio do centroide: {{ item.z_value|fmt }}).
-          {% endif %}
-        </p>
+        <p class="highlight-cluster">{{ item.cluster_name }} · {{ item.count }} {{ unit_plural }}</p>
+        {% if item.key == 'equilibrado' %}
+          <p class="highlight-value"><strong>{{ item.mean_value|fmt }}</strong> desvio padrão da média global</p>
+        {% else %}
+          <p class="highlight-value"><strong>{{ item.mean_value|fmt }}</strong> {{ item.unit }} · mediana {{ item.median_value|fmt }} · z {{ item.z_value|fmt }}</p>
+        {% endif %}
       </article>
     {% endfor %}
     {% if not cluster_result.highlights %}
@@ -51,3 +48,12 @@
     {% endif %}
   </div>
 </section>
+
+{% if page != 'clustering_part3' %}
+  <section class="panel prose">
+    <h2>O que os agrupamentos dizem sobre as equipes?</h2>
+    <p>Proporção das partidas de cada equipe em cada grupo. Distribuições parecidas indicam padrões de desempenho semelhantes no recorte.</p>
+    <div class="table-scroll" role="region" tabindex="0" aria-label="Distribuição de partidas por equipe e cluster">{{ team_cluster_table }}</div>
+    <p>Correlação de Pearson entre pontos e assistências por partida: <strong>r = {{ points_assists_correlation|fmt(3) }}</strong>. Indica tendência conjunta, não causalidade.</p>
+  </section>
+{% endif %}

@@ -350,6 +350,10 @@ def _build_cluster_summaries(valid_df, scaled_df, labels, variables):
     return summaries
 
 
+def _decimal(value):
+    return f"{value:.2f}".replace(".", ",")
+
+
 def _identify_semantic_highlights(cluster_summaries):
     non_noise = [c for c in cluster_summaries if not c["is_noise"]]
     candidates = non_noise
@@ -410,29 +414,24 @@ def _identify_semantic_highlights(cluster_summaries):
             continue
 
         top_var_label = SCHEMA[summary["top_positive_var"]]["label"].lower()
+        top_z = _decimal(summary["z_means"][summary["top_positive_var"]])
         if cid == balanced_cluster["id"] and summary["balance_distance"] < 0.45:
             summary["profile_title"] = f"{summary['name']} — Perfil próximo da média"
-            summary["profile_description"] = (
-                f"Perfil médio nas métricas (média de {summary['means']['pontos']:.2f} "
-                f"pontos, {summary['means']['rebotes']:.2f} rebotes e {summary['means']['assistencias']:.2f} assistências)."
-            )
+            summary["profile_description"] = "Valores próximos da média do recorte nas sete variáveis."
         elif summary["top_positive_var"] in ("roubos_bola", "tocos") and max(summary["z_means"].values()) >= 0.5:
             summary["profile_title"] = f"{summary['name']} — Destaque em ações defensivas"
             summary["profile_description"] = (
-                f"Média de {summary['means']['roubos_bola']:.2f} roubos e {summary['means']['tocos']:.2f} tocos. "
-                "Esse volume de ações não mede, por si só, eficiência defensiva."
+                f"Mais {top_var_label} que a média (z = {top_z}); volume de ações não mede eficiência defensiva."
             )
         elif summary["z_means"]["pontos"] >= 0.35:
             summary["profile_title"] = f"{summary['name']} — Maior pontuação relativa"
             summary["profile_description"] = (
-                f"Média de {summary['means']['pontos']:.2f} pontos (Z={summary['z_means']['pontos']:.2f}), "
-                f"{summary['means']['assistencias']:.2f} assistências e {summary['means']['cestas_tres_convertidas']:.2f} cestas de três."
+                f"Pontuação acima da média do recorte (z = {_decimal(summary['z_means']['pontos'])})."
             )
         else:
             summary["profile_title"] = f"{summary['name']} — Destaque relativo em {top_var_label}"
             summary["profile_description"] = (
-                f"Partidas com destaque relativo em {top_var_label} e média de {summary['means']['pontos']:.2f} pontos/jogo, "
-                f"{summary['means']['rebotes']:.2f} rebotes/jogo e {summary['means']['faltas_pessoais']:.2f} faltas/jogo."
+                f"{SCHEMA[summary['top_positive_var']]['label']} é a variável mais acima da média neste grupo (z = {top_z})."
             )
         summary["badges"] = badges_by_cluster.get(cid, [])
 
@@ -504,7 +503,7 @@ def run_clustering(dataframe, variables=VARIABLES, algorithm="kmeans", k=3,
         "algorithm": algorithm,
         "algorithm_name": CLUSTERING_ALGORITHMS[algorithm],
         "k": None if algorithm == "dbscan" else int(k),
-        "configuration": f"eps = {eps:g}; min_samples = {min_samples}" if algorithm == "dbscan" else f"K = {k}",
+        "configuration": f"eps = {eps:g}; min_samples = {min_samples}".replace(".", ",") if algorithm == "dbscan" else f"K = {k}",
         "n": len(valid_df),
         "excluded_count": int((~valid_mask).sum()),
         "coverage": 100.0 * (len(valid_df) - noise_count) / len(valid_df),

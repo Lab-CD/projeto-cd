@@ -4,8 +4,6 @@
   action="{{ request.path }}"
   aria-label="Filtros do relatório"
 >
-  <div class="filter-icon" aria-hidden="true">☷</div>
-
   {% if page != 'clustering_part3' %}
     <div class="filter-field">
       <label for="team">Equipe</label>
@@ -26,7 +24,7 @@
   {% else %}
     <input type="hidden" name="time" value="{{ selected_team }}">
     <div class="filter-field">
-      <label for="league_mode">Escopo da Liga (Parte 3)</label>
+      <label for="league_mode">Escopo da liga</label>
       <select id="league_mode" name="modo_liga">
         {% for key, label in league_modes.items() %}
           <option value="{{ key }}" {{ 'selected' if league_mode == key else '' }}>{{ label }}</option>
@@ -48,17 +46,7 @@
     <input type="hidden" name="algoritmo" value="{{ algorithm }}">
   {% endif %}
 
-  {% if page in ['clustering_part2', 'clustering_part3'] and algorithm == 'dbscan' %}
-    <input type="hidden" name="k" value="{{ k }}">
-    <div class="filter-field">
-      <label for="eps">DBSCAN · eps</label>
-      <input id="eps" name="eps" type="number" min="0.01" max="10" step="0.01" value="{{ eps }}" required>
-    </div>
-    <div class="filter-field">
-      <label for="min_samples">DBSCAN · min_samples</label>
-      <input id="min_samples" name="min_samples" type="number" min="2" max="100" step="1" value="{{ min_samples }}" required>
-    </div>
-  {% elif page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
+  {% if page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
     <div class="filter-field">
       <label for="k_clusters">Clusters (K)</label>
       <select id="k_clusters" name="k">
@@ -70,7 +58,16 @@
   {% else %}
     <input type="hidden" name="k" value="{{ k }}">
   {% endif %}
-  {% if page not in ['clustering_part2', 'clustering_part3'] or algorithm != 'dbscan' %}
+  {% if page in ['clustering_part2', 'clustering_part3'] %}
+    <div class="filter-field">
+      <label for="eps">DBSCAN · eps</label>
+      <input id="eps" name="eps" type="number" min="0.01" max="10" step="0.01" value="{{ eps }}" required>
+    </div>
+    <div class="filter-field">
+      <label for="min_samples">DBSCAN · min_samples</label>
+      <input id="min_samples" name="min_samples" type="number" min="2" max="100" step="1" value="{{ min_samples }}" required>
+    </div>
+  {% else %}
     <input type="hidden" name="eps" value="{{ eps }}">
     <input type="hidden" name="min_samples" value="{{ min_samples }}">
   {% endif %}
@@ -93,7 +90,7 @@
 
   {% if page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}
     <div class="filter-field">
-      <label for="variable_y">Eixo Y (Dispersão)</label>
+      <label for="variable_y">Eixo Y da dispersão</label>
       <select id="variable_y" name="variavel_y">
         {% for key in variables %}
           <option

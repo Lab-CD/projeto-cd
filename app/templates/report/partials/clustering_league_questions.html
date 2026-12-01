@@ -1,41 +1,42 @@
 <section class="panel prose">
-  <h2>Questões sobre todas as equipes</h2>
-  <p>As respostas usam as médias das {{ teams_total }} equipes, agrupadas separadamente com {{ team_result.algorithm_name }} · {{ team_result.configuration }}. {% if not is_team_profile %}Os gráficos seguintes usam todas as partidas; o modelo de equipes é distinto e seus rótulos não correspondem aos do modelo de partidas.{% endif %}</p>
+  <div class="panel-heading">
+    <h2>Questões sobre todas as equipes</h2>
+    <span class="chip">{{ teams_total }} equipes · {{ team_result.algorithm_name }} · {{ team_result.configuration }}</span>
+  </div>
+  <p>Respostas a partir das médias por jogo de cada equipe.{% if not is_team_profile %} As abas abaixo usam o modelo de partidas, cujos rótulos não correspondem aos deste modelo.{% endif %}</p>
   <div class="note-grid two">
     <article class="note-card">
-      <h3>Quais equipes possuem perfis estatísticos semelhantes?</h3>
-      <p>A tabela abaixo lista a equipe mais próxima de cada franquia pela distância Euclidiana nas sete médias padronizadas. Estar no mesmo cluster resume semelhança global; a distância permite uma comparação mais específica.</p>
+      <h3>Quais equipes têm perfis semelhantes?</h3>
+      <p>Veja a equipe mais próxima de cada franquia (distância Euclidiana nas médias padronizadas) na primeira tabela abaixo.</p>
     </article>
     <article class="note-card">
-      <h3>Existem grupos ofensivamente semelhantes?</h3>
+      <h3>Há grupos ofensivamente semelhantes?</h3>
       {% if questions.offensive_cluster %}
         {% set offense = questions.offensive_cluster %}
-        <p>O grupo de maior pontuação média é <strong>{{ offense.name }}</strong>: {{ offense.means.pontos|fmt }} PTS, {{ offense.means.assistencias|fmt }} AST e {{ offense.means.cestas_tres_convertidas|fmt }} FG3M. Seus Z-scores são {{ offense.z_means.pontos|fmt }}, {{ offense.z_means.assistencias|fmt }} e {{ offense.z_means.cestas_tres_convertidas|fmt }}, respectivamente.</p>
-        <p>Compare as três dimensões: liderar pontos não implica liderar assistências e cestas de três. O agrupamento usa também outras quatro variáveis e não mede eficiência ofensiva por posse.</p>
-      {% else %}<p>O modelo não encontrou grupos reais nesta configuração; o DBSCAN classificou as equipes como ruído.</p>{% endif %}
+        <p><strong>{{ offense.name }}</strong> lidera em pontos: {{ offense.means.pontos|fmt }} PTS, {{ offense.means.assistencias|fmt }} AST e {{ offense.means.cestas_tres_convertidas|fmt }} FG3M (z = {{ offense.z_means.pontos|fmt }}, {{ offense.z_means.assistencias|fmt }} e {{ offense.z_means.cestas_tres_convertidas|fmt }}).</p>
+      {% else %}<p>Nenhum grupo real nesta configuração: o DBSCAN classificou as equipes como ruído.</p>{% endif %}
     </article>
     <article class="note-card">
       <h3>Muitos pontos implicam muitas assistências?</h3>
-      <p>A correlação de Pearson entre as médias das equipes é <strong>r = {{ questions.pts_ast_corr|fmt(3) }}</strong>. Ela mede associação linear e não uma regra para todas as equipes. Pontos e cestas de três têm r = {{ questions.pts_fg3_corr|fmt(3) }}.</p>
-      {% if questions.high_pts_low_ast %}
-        <p>Com PTS acima de 0,35 desvio padrão e AST abaixo da média:
-        {% for item in questions.high_pts_low_ast %}{{ item.time }} ({{ item.pontos|fmt }} PTS; {{ item.assistencias|fmt }} AST){% if not loop.last %}; {% endif %}{% endfor %}.</p>
-      {% else %}<p>Nenhuma equipe atendeu simultaneamente aos critérios exploratórios Z(PTS) &gt; 0,35 e Z(AST) &lt; 0.</p>{% endif %}
+      <p>Pearson entre as médias: <strong>r = {{ questions.pts_ast_corr|fmt(3) }}</strong> (pontos × cestas de três: r = {{ questions.pts_fg3_corr|fmt(3) }}).
+      {% if questions.high_pts_low_ast %}Pontuam muito com poucas assistências:
+        {% for item in questions.high_pts_low_ast %}{{ item.time }}{% if not loop.last %}, {% endif %}{% endfor %}.
+      {% else %}Nenhuma equipe combina z(PTS) &gt; 0,35 com z(AST) &lt; 0.{% endif %}</p>
     </article>
     <article class="note-card">
-      <h3>Quem se destaca em rebotes sem pontuação tão alta?</h3>
-      <p>Critério exploratório: Z(REB) &gt; 0,25 e Z(PTS) &lt; 0,15.</p>
+      <h3>Quem se destaca em rebotes sem pontuar tanto?</h3>
       {% if questions.rebound_specialists %}
-        <ul>{% for item in questions.rebound_specialists %}<li>{{ item.time }}: {{ item.rebotes|fmt }} REB e {{ item.pontos|fmt }} PTS ({{ item.cluster }}).</li>{% endfor %}</ul>
-      {% else %}<p>Nenhuma equipe atende ao critério neste recorte.</p>{% endif %}
+        <p>Com z(REB) &gt; 0,25 e z(PTS) &lt; 0,15:
+        {% for item in questions.rebound_specialists %}{{ item.time }} ({{ item.rebotes|fmt }} REB){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+      {% else %}<p>Nenhuma equipe atende a z(REB) &gt; 0,25 e z(PTS) &lt; 0,15.</p>{% endif %}
     </article>
     <article class="note-card">
       <h3>Há equipes equilibradas, ofensivas, defensivas ou atípicas?</h3>
-      <p>O radar mostra os desvios em relação à média. O grupo relativamente equilibrado minimiza a raiz da média dos Z². Pontuação acima da média sugere maior produção ofensiva; STL e BLK acima da média sugerem ações defensivas, mas não bastam para classificar eficiência defensiva. Ruído do DBSCAN significa isolamento no espaço analisado e não desempenho ruim.</p>
+      <p>O radar mostra os desvios de cada grupo em relação à média. STL e BLK altos sugerem ações defensivas, sem medir eficiência; ruído do DBSCAN indica perfil isolado, não desempenho ruim.</p>
     </article>
     <article class="note-card">
       <h3>Os grupos fazem sentido no basquete?</h3>
-      <p>Examine médias, dispersão, equipes integrantes e Silhouette. A tabela de vitórias acrescenta contexto descritivo, pois vitórias não entraram no treinamento. Diferenças entre os grupos são evidência exploratória, sem validação externa independente, teste causal ou garantia sobre playoffs. Médias de temporada ocultam variações internas e diferenças de adversários.</p>
+      <p>Compare o aproveitamento de vitórias na tabela abaixo: como as vitórias não entraram no modelo, diferenças entre os grupos são um indício externo de coerência. É evidência exploratória, sem causalidade.</p>
     </article>
   </div>
   <h3>Equipe mais semelhante para cada franquia</h3>

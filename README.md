@@ -57,7 +57,7 @@ Os links **Projeto 1** e **Projeto 2** na navegação separam os trabalhos. O Pr
 - Na visão de equipes, as médias usam partidas completas nas sete variáveis, antes de padronizar entre equipes. Cada equipe tem peso igual. O gráfico temporal mostra médias mensais das equipes de cada grupo, mantendo a classificação da temporada fixa.
 - Dados ausentes ou inválidos são excluídos conjuntamente, sem imputação. Zeros e extremos válidos permanecem. A mesma auditoria de qualidade é aplicada ao recorte do grupo e à liga.
 - Perfis e conclusões são calculados a partir do modelo ativo. O grupo mais próximo da média é apenas relativamente equilibrado; contagens de faltas, roubos e tocos não bastam para afirmar eficiência defensiva. GMM inclui BIC, AIC e probabilidades de pertencimento.
-- Nas Partes 2 e 3, a aba **Resultados dos 5 algoritmos** compara as classificações de cada observação lado a lado, as médias e os integrantes dos grupos e os seis destaques de desempenho. Quatro métodos usam o K escolhido; o DBSCAN usa os parâmetros de densidade escolhidos. Os cinco gráficos compartilham os mesmos pontos PCA e limites dos eixos.
+- Nas Partes 2 e 3, a aba **Comparar algoritmos** reúne tudo o que não depende do algoritmo selecionado: a tabela de decisão, a concordância (ARI) e as classificações de cada observação lado a lado, as médias e os integrantes dos grupos e os seis destaques de desempenho. Quatro métodos usam o K escolhido; o DBSCAN usa os parâmetros de densidade escolhidos. Os cinco gráficos compartilham os mesmos pontos PCA e limites dos eixos.
 - Nessa aba, cores e letras são pareadas com o K-Means por interseção máxima de integrantes, com correspondência individual entre grupos. Esse pareamento facilita a leitura, sem pressupor grupos idênticos. O ARI compara as partições independentemente da numeração; exclui o ruído de cada par e informa a cobertura comum. Partições degeneradas ficam sem índice, e concordância não significa qualidade esportiva.
 
 ## 📊 Base e método
@@ -91,7 +91,7 @@ A fonte original, a data de coleta e a licença do CSV não foram informadas. O 
 
 Os textos do relatório ficam em `app/templates/report/partials/`. Ao substituir o CSV, confira o esquema em `analytics/schema.py` e atualize os testes que verificam as 74 partidas por equipe.
 
-Para adicionar um projeto, implemente seu contexto em `app/projects/`, seus templates e registre as páginas em `PAGES` e `PROJECTS` em `app/routes.py`. A navegação e a sequência das páginas seguem esse catálogo; reaproveite as funções analíticas e os componentes existentes conforme o novo contexto.
+Para adicionar um projeto, implemente seu contexto em `app/projects/`, seus templates e registre as páginas em `PAGES` e o projeto em `PROJECTS` (`project_entry`: rótulo, código, subtítulo e grupos de páginas) em `app/routes.py`. O seletor de projetos da barra lateral, a navegação e a sequência das páginas seguem esse catálogo; reaproveite as funções analíticas e os componentes existentes conforme o novo contexto.
 
 Os modelos são ajustados sob demanda e reutilizados ao trocar K, variável ou gráfico. O cache é limitado a 64 configurações por aplicação e é recriado ao reiniciar/recarregar os dados; não há resultados persistidos nem alteração do CSV. A primeira abertura de uma comparação calcula todos os modelos daquela população.
 

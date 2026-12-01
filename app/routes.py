@@ -75,14 +75,30 @@ PAGES = {
     "clustering_part3": ("/liga", "Parte 3 · Todos os Times", clustering_part3_context),
 }
 
+def project_entry(label, code, subtitle, status, groups):
+    return {
+        "label": label,
+        "code": code,
+        "subtitle": subtitle,
+        "status": status,
+        "groups": groups,
+        "home": groups[0][1][0],
+        "pages": tuple(page for _, group_pages in groups for page in group_pages),
+    }
+
+
 # Register each project's pages here; navigation and step order follow this map.
 PROJECTS = {
-    "project1": {"label": "Projeto 1", "home": "overview", "pages": (
-        "overview", "dictionary", "preparation", "quality", "descriptive", "comparison", "full_report",
-    )},
-    "project2": {"label": "Projeto 2", "home": "project2", "pages": (
-        "project2", "clustering_part1", "clustering_part2", "clustering_part3",
-    )},
+    "project1": project_entry("Projeto 1", "01", "Análise descritiva", "Análise univariada", (
+        ("Conhecer a base", ("overview", "dictionary", "preparation")),
+        ("Avaliar a qualidade", ("quality",)),
+        ("Analisar", ("descriptive", "comparison")),
+        ("Concluir", ("full_report",)),
+    )),
+    "project2": project_entry("Projeto 2", "02", "Clustering", "Descoberta de padrões", (
+        ("Apresentação", ("project2",)),
+        ("Clustering", ("clustering_part1", "clustering_part2", "clustering_part3")),
+    )),
 }
 
 

@@ -197,7 +197,7 @@ class ClusteringTests(unittest.TestCase):
                 self.assertIn("Silhouette Score", html)
                 self.assertIn("Radar Chart", html)
                 if not route.startswith("/clustering"):
-                    self.assertIn("Resultados dos 5 algoritmos", html)
+                    self.assertIn("Comparar algoritmos", html)
                     self.assertIn("Classificações lado a lado nos cinco algoritmos", html)
                     self.assertIn("Comparação dos perfis de desempenho dos cinco algoritmos", html)
                     self.assertIn("Concordância e cobertura entre os cinco resultados", html)

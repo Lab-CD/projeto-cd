@@ -1,30 +1,42 @@
-<section class="panel prose">
-  <h2>Fundamentos do K-Means</h2>
+{% set show_other_algorithms = page != 'clustering_part1' %}
+<section class="panel prose {{ 'is-selected' if show_other_algorithms and algorithm == 'kmeans' else '' }}">
+  <div class="panel-heading">
+    <h2>K-Means</h2>
+    {% if show_other_algorithms and algorithm == 'kmeans' %}<span class="chip">Algoritmo selecionado</span>{% endif %}
+  </div>
   <div class="formula-grid">
-    <article><h3>Centroide</h3><code>μₖ = (1 / |Cₖ|) Σᵢ∈Cₖ xᵢ</code><p>É o vetor das médias das sete variáveis de um grupo. Representa um perfil médio e pode não coincidir com nenhuma observação real. Para escolher grupos, usamos coordenadas padronizadas; para interpretar, retornamos às unidades originais.</p></article>
-    <article><h3>Distância Euclidiana</h3><code>d(x, μ) = √[Σⱼ₌₁⁷ (xⱼ − μⱼ)²]</code><p>Soma as diferenças ao quadrado e extrai a raiz. A padronização evita que pontos, de maior escala, dominem tocos ou roubos. Após essa transformação, cada variável contribui em unidades de desvio padrão.</p></article>
-    <article><h3>Atribuição das observações</h3><code>c(i) = argminₖ ‖xᵢ − μₖ‖²</code><p>Com os centros fixos, cada observação vai para o centro mais próximo. Os rótulos são arbitrários: não indicam posição no campeonato ou qualidade esportiva.</p></article>
-    <article><h3>Recálculo dos centroides</h3><code>μₖ⁽ᵗ⁺¹⁾ = média de {xᵢ : c(i) = k}</code><p>Depois da atribuição, a média dos integrantes substitui cada centro. Atribuição e atualização se alternam, reduzindo ou mantendo a função de custo.</p></article>
-    <article><h3>Convergência</h3><code>Atribuir → recalcular → repetir até estabilizar</code><p>O ajuste para quando as atribuições estabilizam, quando a mudança dos centros atende à tolerância ou quando atinge max_iter. Nesta implementação, tol = 0,0001 é uma tolerância relativa à norma de Frobenius da mudança dos centros, conforme o scikit-learn, e max_iter = 300. Parar não garante o mínimo global.</p></article>
-    <article><h3>Função de custo</h3><code>J = WCSS = Σₖ Σᵢ∈Cₖ ‖xᵢ − μₖ‖²</code><p>A inércia mede a soma das distâncias quadráticas internas. Menor custo para o mesmo K indica grupos mais compactos; aumentar K tende a reduzir esse custo sem necessariamente produzir uma interpretação melhor.</p></article>
-    <article><h3>Inicialização e resultados diferentes</h3><p>O problema tem mínimos locais. Centros iniciais diferentes podem levar a partições diferentes. k-means++ favorece centros afastados, n_init executa várias tentativas e random_state fixa a sequência aleatória. Reprodutibilidade exige também os mesmos dados e ambiente.</p></article>
-    <article><h3>Limitações</h3><p>K-Means favorece grupos compactos sob distância Euclidiana e é sensível a extremos e escala. Não garante grupos de tamanhos iguais nem que existam categorias naturais na base.</p></article>
+    <article><h3>Centroide</h3><code>μₖ = (1 / |Cₖ|) Σᵢ∈Cₖ xᵢ</code><p>Vetor das médias das sete variáveis de um grupo: o perfil médio, que pode não coincidir com nenhuma partida real.</p></article>
+    <article><h3>Distância Euclidiana</h3><code>d(x, μ) = √[Σⱼ (xⱼ − μⱼ)²]</code><p>Raiz da soma das diferenças ao quadrado. A padronização impede que pontos, de maior escala, dominem as demais variáveis.</p></article>
+    <article><h3>Atribuição</h3><code>c(i) = argminₖ ‖xᵢ − μₖ‖²</code><p>Cada observação vai para o centroide mais próximo.</p></article>
+    <article><h3>Recálculo dos centroides</h3><code>μₖ ← média de {xᵢ : c(i) = k}</code><p>A média dos integrantes passa a ser o novo centro de cada grupo.</p></article>
+    <article><h3>Convergência</h3><code>atribuir → recalcular → repetir</code><p>Para quando as atribuições estabilizam, a mudança dos centros fica abaixo de tol = 0,0001 ou atinge max_iter = 300. Não garante o mínimo global.</p></article>
+    <article><h3>Função de custo</h3><code>J = WCSS = Σₖ Σᵢ∈Cₖ ‖xᵢ − μₖ‖²</code><p>Soma das distâncias quadráticas internas. Cai ao aumentar K, por isso não escolhe K sozinha.</p></article>
+    <article><h3>Por que a inicialização importa</h3><p>J tem mínimos locais: centros iniciais diferentes geram partições diferentes. k-means++, n_init e random_state reduzem e controlam essa variação.</p></article>
+    <article><h3>Limitações</h3><p>Favorece grupos compactos e esféricos, é sensível a extremos e não garante que existam categorias naturais nos dados.</p></article>
   </div>
 </section>
-{% if show_all_algorithms_theory %}
+{% if show_other_algorithms %}
+  {% set theory = [
+    ('hierarchical', 'Hierarchical Clustering · Ward', 'Δ(A,B) = |A||B| / (|A| + |B|) · ‖μA − μB‖²', 'Parte de uma observação por grupo e une o par que menos aumenta a soma de quadrados. O corte da árvore gera K grupos; uniões não são desfeitas.'),
+    ('dbscan', 'DBSCAN · densidade', 'Nε(x) = {y : d(x,y) ≤ ε}; núcleo se |Nε(x)| ≥ min_samples', 'Conecta regiões densas a partir de pontos núcleo; quem não é alcançado vira ruído (−1). Não pede K nem exige grupos esféricos, mas depende de eps.'),
+    ('gmm', 'Gaussian Mixture Model · GMM', 'p(x) = Σₖ πₖ N(x | μₖ, Σₖ) · BIC = q ln(n) − 2 ln(L)', 'Mistura de K Gaussianas ajustada pelo EM: o passo E estima probabilidades de pertencimento e o passo M atualiza pesos, médias e covariâncias. BIC e AIC penalizam a complexidade.'),
+    ('spectral', 'Spectral Clustering · grafos', 'L = D − W; Lv = λDv', 'Monta um grafo de vizinhança e representa cada observação pelos autovetores do Laplaciano; um K-Means final atribui os grupos. Captura formas não convexas.'),
+  ] %}
   <section class="panel prose">
-    <h2>Teoria dos cinco algoritmos</h2>
+    <h2>Demais algoritmos</h2>
     <div class="formula-grid">
-      <article><h3>K-Means · centros e variância</h3><code>min J = Σₖ Σᵢ∈Cₖ ‖xᵢ − μₖ‖²</code><p>Particionamento rígido: cada observação pertence a um único grupo. A interpretação vem dos centros e da dispersão em torno deles. Requer escolher K.</p></article>
-      <article><h3>Hierarchical Clustering · Ward</h3><code>Δ(A,B) = |A||B| / (|A| + |B|) × ‖μA − μB‖²</code><p>Começa com uma observação por grupo e une repetidamente o par com menor aumento da soma de quadrados. Um corte na árvore produz K grupos. Ward usa geometria Euclidiana e é determinístico para os mesmos dados ordenados; empates podem depender da ordem. Aglomerações anteriores não são desfeitas.</p></article>
-      <article><h3>DBSCAN · densidade</h3><code>Nε(x) = {y : d(x,y) ≤ ε}; núcleo se |Nε(x)| ≥ min_samples</code><p>Conecta regiões densas por pontos núcleo. Pontos de borda ficam próximos de núcleos; observações não alcançadas recebem −1, ruído. Não pede K, nem exige grupos esféricos. Depende de eps, escala e densidade; um único raio pode ser inadequado para regiões de densidades diferentes. Ruído não significa erro de registro nem baixa qualidade esportiva.</p></article>
-      <article><h3>Gaussian Mixture Model · GMM</h3><code>p(x) = Σₖ πₖ N(x | μₖ, Σₖ); Σₖ πₖ = 1</code><p>Combina K distribuições Gaussianas. No passo E do EM, estima responsabilidades γᵢₖ, probabilidades de pertencimento. No passo M, atualiza pesos, médias e covariâncias para aumentar a verossimilhança. A tabela atribui cada observação ao componente de maior probabilidade. Covariâncias completas capturam elipses e correlações; amostras pequenas exigem cuidado com sobreajuste.</p><code>BIC = q ln(n) − 2 ln(L); AIC = 2q − 2 ln(L)</code><p>q é a quantidade de parâmetros e L a verossimilhança. Ambos penalizam complexidade; comparam GMMs no mesmo conjunto, e menor é melhor.</p></article>
-      <article><h3>Spectral Clustering · grafos</h3><code>Dᵢᵢ = Σⱼ Wᵢⱼ; L = D − W; Lv = λDv</code><p>Constrói um grafo simétrico de vizinhança e usa os autovetores associados aos menores autovalores do Laplaciano normalizado para representar as observações. O scikit-learn inclui o primeiro autovetor nessa etapa de clustering. Um K-Means final atribui os grupos no espaço espectral. Pode capturar formas não convexas; depende do grafo, do número de vizinhos e de sua conectividade.</p></article>
+      {% for key, title, formula, text in theory %}
+        <article class="{{ 'is-selected' if algorithm == key else '' }}">
+          <h3>{{ title }}{% if algorithm == key %} <span class="chip">Selecionado</span>{% endif %}</h3>
+          <code>{{ formula }}</code>
+          <p>{{ text }}</p>
+        </article>
+      {% endfor %}
     </div>
   </section>
 {% endif %}
 <section class="panel prose">
-  <h2>Referências e interpretação</h2>
-  <p>As métricas medem separação geométrica no espaço padronizado. Contagens de pontos, roubos ou tocos não medem sozinhas eficiência por posse; faltas não indicam defesa melhor. Para avaliar defesa seriam úteis pontos sofridos, posses e contexto dos adversários. Nenhum agrupamento estabelece causalidade.</p>
-  <p>Documentação técnica: <a href="https://scikit-learn.org/stable/modules/clustering.html" target="_blank" rel="noopener">guia de clustering</a>, <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html" target="_blank" rel="noopener">K-Means</a>, <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.AgglomerativeClustering.html" target="_blank" rel="noopener">Ward</a>, <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html" target="_blank" rel="noopener">DBSCAN</a>, <a href="https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html" target="_blank" rel="noopener">GMM</a>, <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.SpectralClustering.html" target="_blank" rel="noopener">Spectral</a> e <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.silhouette_score.html" target="_blank" rel="noopener">Silhouette Score</a>.</p>
+  <h2>Leitura crítica</h2>
+  <p>As métricas medem separação geométrica no espaço padronizado, não eficiência por posse nem causalidade. Faltas não indicam defesa melhor.</p>
+  <p class="small-copy">Documentação: <a href="https://scikit-learn.org/stable/modules/clustering.html" target="_blank" rel="noopener">clustering</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html" target="_blank" rel="noopener">K-Means</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.AgglomerativeClustering.html" target="_blank" rel="noopener">Ward</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.DBSCAN.html" target="_blank" rel="noopener">DBSCAN</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.mixture.GaussianMixture.html" target="_blank" rel="noopener">GMM</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.cluster.SpectralClustering.html" target="_blank" rel="noopener">Spectral</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.silhouette_score.html" target="_blank" rel="noopener">Silhouette</a> · <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.adjusted_rand_score.html" target="_blank" rel="noopener">ARI</a></p>
 </section>

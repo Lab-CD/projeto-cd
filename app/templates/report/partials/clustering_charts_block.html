@@ -1,44 +1,40 @@
 <section class="panel prose">
-  <h2>Dispersão · Scatter Plot e PCA</h2>
-  <p>{{ schema[variable].label }} no eixo X e {{ schema[scatter_y].label }} no Y. As estrelas mostram as médias observadas dos grupos nas unidades originais. Use os seletores para explorar todas as sete variáveis.</p>
+  <h2>Dispersão · Scatter Plot</h2>
+  <p>{{ schema[variable].label }} × {{ schema[scatter_y].label|lower }} nas unidades originais; as estrelas marcam as médias dos grupos.</p>
   <div class="chart">{{ scatter_chart }}</div>
-  <p>O PCA projeta as sete variáveis padronizadas em duas dimensões, preservando {{ (cluster_result.pca_variance[0] + cluster_result.pca_variance[1])|fmt }}% da variância. O agrupamento foi calculado nas sete dimensões. Sobreposição nesta projeção pode ocorrer mesmo quando os perfis diferem; a projeção não confirma sozinha a separação.</p>
+</section>
+<section class="panel prose">
+  <h2>Projeção PCA</h2>
+  <p>As sete variáveis padronizadas em duas dimensões ({{ (cluster_result.pca_variance[0] + cluster_result.pca_variance[1])|fmt }}% da variância). O modelo usa as sete dimensões; sobreposição aqui não invalida os grupos.</p>
   <div class="chart">{{ pca_chart }}</div>
 </section>
 <section class="panel prose">
   <h2>BoxPlot por cluster</h2>
-  <p>{{ schema[variable].label }}: quartis, mediana, média, modas, IQR, bigodes e extremos de cada grupo. Quartis usam interpolação linear; extremos ficam além de Q1 − 1,5 × IQR ou Q3 + 1,5 × IQR. Compare a dispersão e a diferença entre média e mediana.</p>
+  <p>Quartis, mediana, média e extremos (além de 1,5 × IQR) de {{ schema[variable].label|lower }} em cada grupo.</p>
   <div class="chart">{{ boxplot_chart }}</div>
 </section>
 <section class="panel prose">
   <h2>Radar Chart · Perfil estatístico dos clusters</h2>
-  <p>As sete médias em Z-score. Zero é a média do recorte; valores positivos ficam acima e negativos abaixo. O eixo radial foi deslocado uniformemente para representar valores negativos e seus rótulos mantêm os Z-scores originais. Um pico em PF significa mais faltas, sem implicar melhor defesa.</p>
+  <p>Médias em Z-score: zero é a média do recorte. Mais faltas (PF) não significa defesa melhor.</p>
   <div class="chart">{{ radar_chart }}</div>
 </section>
 <section class="panel prose">
   <h2>Histograma · Distribuição por variável</h2>
-  <p>Distribuição de {{ schema[variable].label|lower }} por cluster com as mesmas faixas em todos os grupos. As alturas representam frequências absolutas e dependem também do tamanho do grupo.</p>
+  <p>Frequência absoluta de {{ schema[variable].label|lower }} por grupo, com as mesmas faixas para todos.</p>
   <div class="chart">{{ histogram_chart }}</div>
 </section>
 <section class="panel prose">
   <h2>Gráfico de linha · Evolução ao longo da temporada</h2>
   {% if is_team_profile %}
-    <p>Média mensal de {{ schema[variable].label|lower }} para as equipes de cada cluster, com peso igual por equipe em cada mês. Os grupos são fixos, obtidos a partir das médias da temporada inteira; as linhas mostram a evolução do desempenho desses grupos, não migrações entre clusters nem previsões.</p>
+    <p>Média mensal das equipes de cada grupo. Os grupos são fixos (temporada inteira); as linhas não indicam migração entre clusters.</p>
   {% else %}
-    <p>Cada linha acompanha uma equipe por data; cada marcador recebe a cor do cluster daquela partida. Os modelos usam o período inteiro e não representam uma previsão de desempenho futuro.</p>
+    <p>Uma linha por equipe; cada marcador tem a cor do cluster daquela partida.</p>
   {% endif %}
   <div class="chart">{{ timeline_chart }}</div>
 </section>
 <section class="panel prose">
   <h2>Barras · Quantidade de {{ 'equipes' if is_team_profile else 'jogos' }} por cluster</h2>
-  <p>Tamanho dos grupos e eventual ruído. Na visão de partidas, cada registro representa um time em um jogo, e não necessariamente um confronto distinto.</p>
+  <p>Tamanho de cada grupo{% if cluster_result.noise_count %} e do ruído{% endif %}.</p>
   <div class="chart">{{ counts_bar_chart }}</div>
 </section>
-<section class="panel prose">
-  <h2>{{ 'Comparação dos raios eps do DBSCAN' if cluster_result.algorithm == 'dbscan' else 'Comparação entre K = 2, K = 3 e K = 4' }}</h2>
-  <p>Silhouette Score = média de s(i), onde s(i) = [b(i) − a(i)] / max(a(i), b(i)). a(i) é a distância média ao próprio grupo e b(i) é a menor distância média a outro grupo. O índice varia de −1 a 1; quanto maior, melhor a separação observada. Observações em grupos unitários recebem zero.</p>
-  <div class="chart">{{ k_comparison_chart }}</div>
-  {% if k_eval.best_configuration %}
-    <p>Maior índice válido para este método: <strong>{{ k_eval.best_configuration }}</strong> ({{ k_eval.best_silhouette|fmt(4) }}). Confira as coberturas e a justificativa na aba Comparação e conclusão.</p>
-  {% else %}<p>Índice indisponível: não há partição válida com pelo menos dois grupos reais para recomendar.</p>{% endif %}
-</section>
+<p class="tab-footnote">A comparação entre {{ 'os raios eps' if cluster_result.algorithm == 'dbscan' else 'K = 2, K = 3 e K = 4' }} está na aba <strong>{{ 'Escolha de eps' if cluster_result.algorithm == 'dbscan' else 'Escolha de K' }}</strong>.</p>

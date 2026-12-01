@@ -74,8 +74,20 @@ def preparation_context(project):
     return {"transformations_table": table_html(project["transformations"])}
 
 
+def dictionary_table(prepared):
+    rows = pd.DataFrame(dictionary_rows(prepared))
+    return table_html(pd.DataFrame({
+        "Coluna": rows["Original"] + " · " + rows["Nome interno"],
+        "Rótulo": rows["Rótulo"],
+        "Natureza · tipo": rows["Natureza"] + " · " + rows["Tipo Python/pandas"],
+        "Unidade": rows["Unidade"],
+        "Domínio": rows["Domínio"],
+        "Significado": rows["Significado"],
+    }))
+
+
 def dictionary_context(project):
-    return {"dictionary_table": table_html(pd.DataFrame(dictionary_rows(project["prepared"])))}
+    return {"dictionary_table": dictionary_table(project["prepared"])}
 
 
 def _unit_for_statistic(statistic_key, variable_unit):
