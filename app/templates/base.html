@@ -42,6 +42,9 @@
       'modo_liga': league_mode,
       'eps': eps,
       'min_samples': min_samples,
+      'tecnica': technique,
+      'top_n': top_n,
+      'vazamento': leakage_mode,
     } %}
 
     <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
@@ -142,7 +145,7 @@
           </ol>
         </header>
 
-        {% if page in ['overview', 'quality', 'descriptive', 'comparison', 'clustering_part1', 'clustering_part2', 'clustering_part3', 'full_report'] %}
+        {% if page in ['overview', 'quality', 'descriptive', 'comparison', 'clustering_part1', 'clustering_part2', 'clustering_part3', 'feature_selection', 'full_report'] %}
           {% include 'components/filters.html' %}
         {% endif %}
 

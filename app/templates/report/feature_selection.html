@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+
+{% block heading %}
+  Projeto 3 · Seleção de Variáveis (Feature Selection)
+{% endblock %}
+
+{% block description %}
+  Descoberta das variáveis independentes (X) mais relevantes para prever a variável alvo escolhida (Target: {{ fs.target_label }} · {{ fs.target_original }}) em {{ scope_label }}, integrando 7 módulos independentes e Ranking Híbrido.
+{% endblock %}
+
+{% block content %}
+  <section class="metrics-grid" aria-label="Indicadores da seleção de variáveis">
+    <article class="metric">
+      <span class="metric-label">VARIÁVEL ALVO (TARGET Y)</span>
+      <strong>{{ fs.target_original }}</strong>
+      <span>{{ fs.target_label }} ({{ schema[fs.target].unit }})</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">PREDITORAS CANDIDATAS (X)</span>
+      <strong>{{ fs.n_candidates }}</strong>
+      <span>em {{ fs.n_samples }} partidas válidas</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">TÉCNICA ATIVA</span>
+      <strong>{{ active_method.name }}</strong>
+      <span>Corte ativo: Top {{ top_n }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">ALERTAS VIF SEVEROS (≥ 10)</span>
+      <strong>{{ fs.diagnostics.severe_vif_count }}</strong>
+      <span>Exclusões determinísticas: {{ fs.diagnostics.excluded_deterministic|length }}</span>
+    </article>
+  </section>
+
+  <section class="panel prose">
+    <h2>Contextualização — Alvo vs. Variáveis Independentes (OBS-1 e OBS-2)</h2>
+    <p>
+      Antes de treinar modelos de Aprendizado de Máquina ou Aprendizado Profundo, é indispensável responder com rigor estatístico: <strong>quais variáveis independentes ($X$) explicam e ajudam a prever a variável dependente escolhida ($Y = \text{ {{ fs.target_original }} }$)</strong>? Como destacado nas observações do projeto, a escolha de variáveis <strong>não pode ser aleatória</strong> e <strong>varia tanto conforme o alvo quanto conforme a equipe analisada</strong>.
+    </p>
+    <div class="callout compact">
+      <strong>Tratamento prévio ativo ({{ 'Sem vazamento determinístico' if leakage_mode == 'sem_vazamento' else 'Modo exploratório' }}):</strong>
+      <p>
+        Identificadores (<code>Team_ID</code>, <code>Game_ID</code>), texto/data (<code>MATCHUP</code>, <code>GAME_DATE</code>, <code>TEAM_NAME</code>), o resultado final (<code>WL</code>) e acumulados de tabela (<code>W</code>, <code>L</code>, <code>W_PCT</code>) foram removidos das candidatas por representarem informação não numérica ou vazamento direto de resultado.
+        {% if fs.diagnostics.excluded_deterministic %}
+          Para o alvo <strong>{{ fs.target_original }}</strong>, as variáveis com identidade aritmética exata são:
+          <strong>{{ fs.diagnostics.excluded_deterministic|join(', ') }}</strong>
+          ({{ 'excluídas antes da seleção definitiva para evitar colinearidade perfeita e vazamento direto' if leakage_mode == 'sem_vazamento' else 'mantidas neste modo exploratório para evidenciar o colapso de VIF e R²' }}).
+        {% endif %}
+      </p>
+    </div>
+  </section>
+
+  <div class="tabs" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Seções do Projeto 3">
+      <button class="tab" role="tab" id="tab-p3-hibrido" aria-controls="painel-p3-hibrido" aria-selected="true">
+        Ranking Híbrido &amp; Comparação de Times
+      </button>
+      <button class="tab" role="tab" id="tab-p3-tecnica" aria-controls="painel-p3-tecnica" aria-selected="false" tabindex="-1">
+        Técnica Selecionada (Top 3, 5, 10)
+      </button>
+      <button class="tab" role="tab" id="tab-p3-todas" aria-controls="painel-p3-todas" aria-selected="false" tabindex="-1">
+        Todas as 7 Técnicas (Módulos)
+      </button>
+      <button class="tab" role="tab" id="tab-p3-auditoria" aria-controls="painel-p3-auditoria" aria-selected="false" tabindex="-1">
+        Problemas, VIF &amp; Relatório Técnico
+      </button>
+    </div>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-hibrido" aria-labelledby="tab-p3-hibrido">
+      <section class="panel prose">
+        <h2>Ranking Híbrido — Combinando Múltiplas Técnicas</h2>
+        <p>
+          Nenhuma técnica isolada captura simultaneamente relações lineares, monotônicas, não lineares, interações e multicolinearidade. Selecione abaixo quais técnicas deseja combinar no <strong>Ranking Híbrido</strong> para prever <strong>{{ fs.target_label }} ({{ fs.target_original }})</strong> em <strong>{{ scope_label }}</strong>:
+        </p>
+
+        <form class="filters" method="get" action="{{ url_for('report.feature_selection') }}" aria-label="Configurar técnicas do Ranking Híbrido">
+          <input type="hidden" name="time" value="{{ selected_team }}">
+          <input type="hidden" name="variavel" value="{{ variable }}">
+          <input type="hidden" name="tecnica" value="{{ technique }}">
+          <input type="hidden" name="top_n" value="{{ top_n }}">
+          <input type="hidden" name="vazamento" value="{{ leakage_mode }}">
+          <div class="cluster-mini-stats" style="border-top: none; padding-top: 0; width: 100%;">
+            {% for key, label in techniques.items() %}
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--ink);">
+                <input
+                  type="checkbox"
+                  name="hibrido"
+                  value="{{ key }}"
+                  {{ 'checked' if key in hybrid_methods else '' }}
+                >
+                <span>{{ label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <button type="submit" class="button">
+            Recalcular Ranking Híbrido
+            <span aria-hidden="true">↗</span>
+          </button>
+        </form>
+
+        <div class="chart">{{ hybrid_score_chart }}</div>
+        <div class="chart">{{ hybrid_heatmap_chart }}</div>
+
+        <h3>Top 3, Top 5 e Top 10 do Ranking Híbrido</h3>
+        <div class="note-grid two">
+          <article class="note-card">
+            <h3>Top 3 Híbrido</h3>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Top 3 Ranking Híbrido">
+              {{ hybrid_top3_table }}
+            </div>
+          </article>
+          <article class="note-card">
+            <h3>Top 5 Híbrido</h3>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Top 5 Ranking Híbrido">
+              {{ hybrid_top5_table }}
+            </div>
+          </article>
+        </div>
+
+        <h3>Top 10 Híbrido (Tabela Comparativa de Posições por Técnica)</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Top 10 Ranking Híbrido">
+          {{ hybrid_top10_table }}
+        </div>
+      </section>
+
+      <section class="panel prose">
+        <h2>Comparação entre Times para o Mesmo Alvo (OBS-2)</h2>
+        <p>
+          Mesmo buscando prever exatamente a mesma variável dependente (<strong>{{ fs.target_label }} · {{ fs.target_original }}</strong>), as variáveis independentes selecionadas para o <strong>Chicago Bulls</strong> e para o <strong>Minnesota Timberwolves</strong>
+          {% if team_comparison.differs %}
+            <strong>divergem</strong> na composição e ordenação do Top {{ top_n }}:
+          {% else %}
+            coincidem no Top {{ top_n }}, embora com pesos distintos:
+          {% endif %}
+          há <strong>{{ team_comparison.overlap|length }}</strong> variável(is) em comum (<code>{{ team_comparison.overlap|join(', ') or 'nenhuma' }}</code>), enquanto
+          <code>{{ team_comparison.only_bulls|join(', ') or 'nenhuma' }}</code> aparece(m) apenas no Top {{ top_n }} dos Bulls e
+          <code>{{ team_comparison.only_wolves|join(', ') or 'nenhuma' }}</code> apenas no Top {{ top_n }} dos Timberwolves. Isso comprova empiricamente que cada franquia possui estilo de jogo e estrutura de covariância próprios.
+        </p>
+        <div class="chart">{{ team_comparison_chart }}</div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Comparação Top variáveis Bulls vs Timberwolves">
+          {{ team_comparison_table }}
+        </div>
+      </section>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-tecnica" aria-labelledby="tab-p3-tecnica" hidden>
+      <section class="panel prose">
+        <h2>{{ active_method.name }} · Alvo: {{ fs.target_label }} ({{ fs.target_original }})</h2>
+        <div class="note-grid two">
+          <article class="note-card">
+            <h3>Critérios Internos da Técnica</h3>
+            <p><strong>Critério de ordenação:</strong> {{ active_method.criterion }}</p>
+            <p><strong>Regra de prioridade:</strong> {{ active_method.direction }}</p>
+            <p><strong>Fórmula:</strong> <code>{{ active_method.formula }}</code></p>
+          </article>
+          <article class="note-card">
+            <h3>Interpretação do Método</h3>
+            <p>{{ active_method.criteria_notes }}</p>
+          </article>
+        </div>
+
+        <div class="chart">{{ technique_bar_chart }}</div>
+
+        <h3>Top 3 Variáveis — {{ active_method.name }}</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Top 3 técnica selecionada">
+          {{ active_top3_table }}
+        </div>
+
+        <h3>Top 5 Variáveis — {{ active_method.name }}</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Top 5 técnica selecionada">
+          {{ active_top5_table }}
+        </div>
+
+        <h3>Top 10 Variáveis — {{ active_method.name }}</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Top 10 técnica selecionada">
+          {{ active_top10_table }}
+        </div>
+
+        <details>
+          <summary>Ver ranking completo ({{ fs.n_candidates }} variáveis candidatas)</summary>
+          <div class="table-scroll details-body" tabindex="0" role="region" aria-label="Ranking completo da técnica selecionada">
+            {{ active_full_table }}
+          </div>
+        </details>
+      </section>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-todas" aria-labelledby="tab-p3-todas" hidden>
+      <section class="panel prose">
+        <h2>Resultados Individuais dos 7 Módulos Independentes</h2>
+        <p>
+          Cada técnica abaixo é executada por um módulo Python independente em <code>analytics/feature_selection/</code>, apresentando sua tabela de critérios internos e os recortes <strong>Top 3</strong>, <strong>Top 5</strong> e <strong>Top 10</strong> para prever <strong>{{ fs.target_label }}</strong> em <strong>{{ scope_label }}</strong>.
+        </p>
+
+        {% for card in method_cards %}
+          <article class="panel" style="margin-top: 18px;">
+            <h3>{{ loop.index }}. {{ card.name }}</h3>
+            <p class="small-copy">
+              <strong>Critério interno:</strong> {{ card.criterion }} ·
+              <strong>Regra:</strong> {{ card.direction }} ·
+              <code>{{ card.formula }}</code>
+            </p>
+            <p>{{ card.criteria_notes }}</p>
+            <p class="small-copy">
+              <strong>Top 3:</strong> {{ card.top3_siglas|join(', ') }} ·
+              <strong>Top 5:</strong> {{ card.top5_siglas|join(', ') }} ·
+              <strong>Top 10:</strong> {{ card.top10_siglas|join(', ') }}
+            </p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Top 10 de {{ card.name }}">
+              {{ card.top10_table }}
+            </div>
+          </article>
+        {% endfor %}
+      </section>
+    </section>
+
+    <section class="tab-panel" role="tabpanel" id="painel-p3-auditoria" aria-labelledby="tab-p3-auditoria" hidden>
+      <section class="panel prose">
+        <h2>Diagnóstico de Multicolinearidade (VIF) e Variáveis Problemáticas</h2>
+        <p>
+          A análise de <strong>Variance Inflation Factor (VIF)</strong> identifica quais variáveis independentes são explicadas pelas demais (colinearidade). Valores acima de <strong>5</strong> pedem cautela e acima de <strong>10</strong> indicam multicolinearidade severa, distorcendo coeficientes de regressão linear e testes de significância.
+        </p>
+        <div class="chart">{{ vif_chart }}</div>
+
+        <h3>Variáveis Redundantes, Inadequadas ou Problemáticas Identificadas</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Variáveis problemáticas e ações tomadas">
+          {{ problematic_table }}
+        </div>
+      </section>
+
+      <section class="panel prose">
+        <h2>Checklist Completo dos 12 Riscos em Feature Selection</h2>
+        <p>
+          Auditoria sistemática dos 12 problemas críticos que comprometem a qualidade preditiva, a interpretação e a generalização de modelos de Machine Learning e Deep Learning:
+        </p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Checklist dos 12 problemas de Feature Selection">
+          {{ checklist_table }}
+        </div>
+      </section>
+
+      <section class="panel prose">
+        <h2>Relatório Técnico, Critérios Matemáticos e Limitações</h2>
+        <p>
+          <strong>Seleção de Variáveis vs. Redução de Dimensionalidade:</strong> É fundamental distinguir <em>Feature Selection</em> de técnicas de redução de dimensionalidade como o <strong>PCA (Análise de Componentes Principais)</strong>. Enquanto o PCA cria novas variáveis sintéticas (componentes) por combinações lineares das originais — perdendo a interpretabilidade direta de cada estatística de jogo —, a <strong>Seleção de Variáveis</strong> preserva as métricas originais do basquete (como <code>FGA</code>, <code>FG_PCT</code>, <code>AST</code> ou <code>TOV</code>), permitindo decisões táticas transparentes.
+        </p>
+        <p>
+          <strong>Limitações encontradas:</strong> (1) As variáveis no arquivo representam estatísticas da mesma partida (contemporâneas ao alvo); para uso em previsão real <em>pré-jogo</em>, é obrigatório aplicar deslocamento temporal (<em>lag</em> / médias móveis de jogos anteriores) para evitar <em>data leakage</em>; (2) A amostra individual de cada equipe possui {{ fs.n_samples }} jogos na temporada regular disponível, o que exige regularização (como o LASSO com validação cruzada) para evitar <em>overfitting</em> quando muitos preditores correlacionados são incluídos simultaneamente.
+        </p>
+      </section>
+    </section>
+  </div>
+{% endblock %}

@@ -13,11 +13,17 @@ from flask import (
 )
 
 from analytics.clustering import CLUSTERING_ALGORITHMS
+from analytics.feature_selection import (
+    DEFAULT_HYBRID_METHODS,
+    TECHNIQUE_LABELS,
+    TOP_N_OPTIONS,
+)
 from analytics.outliers import METHODS
 from app.context import (
     LEAGUE_MODES,
     MEASURES,
     base_context,
+    feature_selection_context,
 )
 from app.projects.project1 import (
     comparison_context,
@@ -47,6 +53,9 @@ FILTER_PARAMETERS = (
     "modo_liga",
     "eps",
     "min_samples",
+    "tecnica",
+    "top_n",
+    "vazamento",
 )
 INVALID_SELECTION_MESSAGE = (
     "Seleção inválida. Confira as equipes, variáveis e parâmetros disponíveis."
@@ -73,7 +82,9 @@ PAGES = {
     "clustering_part1": ("/clustering", "Parte 1 · K-Means", clustering_part1_context),
     "clustering_part2": ("/algoritmos", "Parte 2 · 5 Algoritmos", clustering_part2_context),
     "clustering_part3": ("/liga", "Parte 3 · Todos os Times", clustering_part3_context),
+    "feature_selection": ("/selecao-variaveis", "Projeto 3 · Seleção de Variáveis", feature_selection_context),
 }
+
 
 def project_entry(label, code, subtitle, status, groups):
     return {
@@ -99,10 +110,16 @@ PROJECTS = {
         ("Apresentação", ("project2",)),
         ("Clustering", ("clustering_part1", "clustering_part2", "clustering_part3")),
     )),
+    "project3": project_entry("Projeto 3", "03", "Seleção de variáveis", "Feature Selection", (
+        ("Seleção de Variáveis", ("feature_selection",)),
+    )),
 }
 
 
 def read_selection():
+    hybrid_raw = request.args.getlist("hibrido")
+    hybrid_methods = tuple(hybrid_raw) if hybrid_raw else DEFAULT_HYBRID_METHODS
+
     selection = {
         "team_id": request.args.get("time", "ambos"),
         "variable": request.args.get("variavel", "pontos"),
@@ -112,6 +129,9 @@ def read_selection():
         "k": request.args.get("k", "3"),
         "algorithm": request.args.get("algoritmo", "kmeans"),
         "league_mode": request.args.get("modo_liga", "equipes"),
+        "technique": request.args.get("tecnica", "pearson"),
+        "top_n": request.args.get("top_n", "5"),
+        "leakage_mode": request.args.get("vazamento", "sem_vazamento"),
     }
     allowed_values = {
         "team_id": {"ambos", *TEAMS},
@@ -122,11 +142,18 @@ def read_selection():
         "k": {str(val) for val in CLUSTER_K_VALUES},
         "algorithm": set(CLUSTERING_ALGORITHMS),
         "league_mode": set(LEAGUE_MODES),
+        "technique": set(TECHNIQUE_LABELS),
+        "top_n": {str(val) for val in TOP_N_OPTIONS},
+        "leakage_mode": {"sem_vazamento", "exploratorio"},
     }
 
     for field, chosen_value in selection.items():
         if chosen_value not in allowed_values[field]:
             abort(400, description=INVALID_SELECTION_MESSAGE)
+    for h_method in hybrid_methods:
+        if h_method not in TECHNIQUE_LABELS:
+            abort(400, description=INVALID_SELECTION_MESSAGE)
+
     selection["k"] = int(selection["k"])
     try:
         selection["eps"] = float(request.args.get("eps", CLUSTER_DBSCAN_EPS))
@@ -135,6 +162,8 @@ def read_selection():
         abort(400, description="eps deve ser numérico e min_samples deve ser um inteiro.")
     if not 0 < selection["eps"] <= 10 or not 2 <= selection["min_samples"] <= 100:
         abort(400, description="Escolha 0 < eps ≤ 10 e 2 ≤ min_samples ≤ 100.")
+    selection["top_n"] = int(selection["top_n"])
+    selection["hybrid_methods"] = hybrid_methods
     return selection
 
 
