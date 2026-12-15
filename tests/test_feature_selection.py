@@ -5,7 +5,13 @@ from analytics.feature_selection import (
     compare_teams_for_target,
     run_feature_selection,
 )
-from analytics.feature_selection.common import prepare_feature_matrix
+from analytics.feature_selection.common import (
+    EXACT_IDENTITIES,
+    _closure,
+    leakage_exclusions,
+    prepare_feature_matrix,
+)
+from analytics.schema import MEASUREMENTS
 from app import create_app
 from config import TEAMS
 
@@ -17,7 +23,7 @@ class FeatureSelectionTests(unittest.TestCase):
         cls.client = cls.app.test_client()
         cls.project = cls.app.extensions["project"]
 
-    def test_all_seven_independent_modules_return_ranked_tables(self):
+    def test_all_independent_modules_return_ranked_tables(self):
         bulls_id = next(iter(TEAMS))
         bulls_df = self.project["df"].loc[self.project["df"]["time_id"] == bulls_id]
         X, y, candidates = prepare_feature_matrix(bulls_df, "pontos", exclude_deterministic=True)
@@ -30,6 +36,32 @@ class FeatureSelectionTests(unittest.TestCase):
                 res = module.evaluate(X, y)
                 self.assertEqual(len(res["table"]), len(candidates))
                 self.assertEqual(res["table"]["Rank"].tolist(), list(range(1, len(candidates) + 1)))
+                self.assertIn("Classificação", res["table"].columns)
+                for field in ("criterion_short", "ascending", "bands"):
+                    self.assertIn(field, res)
+
+    def test_no_target_is_reconstructible_from_candidates(self):
+        identity_vars = {m for identity in EXACT_IDENTITIES for m in identity["members"]}
+        for target in MEASUREMENTS:
+            with self.subTest(target=target):
+                excluded = {target, *leakage_exclusions(target)}
+                candidates = [c for c in MEASUREMENTS if c not in excluded]
+                closure, _ = _closure(candidates)
+                self.assertFalse(excluded & closure, f"vazamento: {excluded & closure}")
+                self.assertGreaterEqual(len(candidates), 10)
+                if target not in identity_vars:
+                    self.assertEqual(excluded, {target})
+
+    def test_ratio_targets_drop_their_components(self):
+        self.assertIn("arremessos_quadra_convertidos", leakage_exclusions("aproveitamento_quadra"))
+        self.assertIn("lances_livres_convertidos", leakage_exclusions("aproveitamento_lance_livre"))
+        self.assertIn("aproveitamento_quadra", leakage_exclusions("arremessos_quadra_convertidos"))
+        self.assertIn("aproveitamento_tres", leakage_exclusions("cestas_tres_convertidas"))
+        # Remoção mínima: o volume de tentativas é preservado
+        self.assertNotIn("arremessos_quadra_tentados", leakage_exclusions("aproveitamento_quadra"))
+        self.assertEqual(set(leakage_exclusions("rebotes_ofensivos")), {"rebotes"})
+        # PTS: FGM removido e FG_PCT também (senão FG_PCT · FGA recompõe FGM)
+        self.assertIn("aproveitamento_quadra", leakage_exclusions("pontos"))
 
     def test_hybrid_ranking_and_team_comparison_for_target(self):
         res = run_feature_selection(
@@ -38,6 +70,10 @@ class FeatureSelectionTests(unittest.TestCase):
             selected_hybrid_methods=("pearson", "random_forest", "lasso", "spearman"),
         )
         self.assertGreaterEqual(len(res["hybrid_table"]), 10)
+        self.assertIn("Alerta de redundância", res["hybrid_table"].columns)
+
+        only_vif = run_feature_selection(self.project["df"], target="pontos", selected_hybrid_methods=("vif",))
+        self.assertNotIn("vif", only_vif["selected_hybrid_methods"])
         self.assertEqual(len(res["diagnostics"]["checklist_table"]), 12)
 
         comp = compare_teams_for_target(self.project["df"], target="pontos", top_n=5)
@@ -48,6 +84,7 @@ class FeatureSelectionTests(unittest.TestCase):
             "/selecao-variaveis",
             "/selecao-variaveis?time=1610612741&variavel=pontos&tecnica=lasso&top_n=3",
             "/selecao-variaveis?time=1610612750&variavel=assistencias&tecnica=random_forest&top_n=10",
+            "/selecao-variaveis?time=1610612741&variavel=aproveitamento_quadra&tecnica=permutation",
             "/selecao-variaveis?variavel=pontos&vazamento=exploratorio&hibrido=pearson&hibrido=mutual_info",
         ]
         for route in routes:
@@ -58,7 +95,12 @@ class FeatureSelectionTests(unittest.TestCase):
                 self.assertIn("Ranking Híbrido", html)
                 self.assertIn("VIF", html)
 
-        for bad_query in ["tecnica=desconhecida", "top_n=7", "vazamento=invalido", "hibrido=fake"]:
+        html = self.client.get("/selecao-variaveis?time=1610612741&tecnica=pvalue").get_data(as_text=True)
+        self.assertIn("× 10^", html)
+        self.assertIn("Tabela de Critérios", html)
+        self.assertIn("Estabilidade da Seleção", html)
+
+        for bad_query in ["tecnica=desconhecida", "top_n=7", "vazamento=invalido", "hibrido=fake", "hibrido=vif"]:
             with self.subTest(bad_query=bad_query):
                 self.assertEqual(self.client.get(f"/selecao-variaveis?{bad_query}").status_code, 400)
 

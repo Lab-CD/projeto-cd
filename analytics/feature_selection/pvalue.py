@@ -1,8 +1,7 @@
 import numpy as np
 from scipy import stats
 
-from analytics.feature_selection.common import rank_rows_dataframe
-from analytics.schema import SCHEMA
+from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "pvalue",
@@ -10,7 +9,28 @@ METHOD_INFO = {
     "criterion": "Menor p-value (maior |t| parcial no modelo OLS)",
     "direction": "Menor p-value (maior -log10(p)) -> maior prioridade (Top 1)",
     "formula": "tⱼ = β̂ⱼ / SE(β̂ⱼ),  pⱼ = 2 · P(T_{n−p−1} > |tⱼ|)",
+    "criterion_short": "p",
+    "ascending": True,
+    "scientific": True,
+    "bands": [
+        ("p < 0,001", "Contribuição muito forte, controlando as demais variáveis"),
+        ("0,001 ≤ p < 0,01", "Contribuição forte"),
+        ("0,01 ≤ p < 0,05", "Contribuição significativa (α = 5%)"),
+        ("p ≥ 0,05", "Sem evidência de contribuição própria no modelo"),
+    ],
 }
+
+
+def _classify_pvalue(p_val):
+    if not np.isfinite(p_val):
+        return "Indefinido (variável constante ou colinear perfeita)"
+    if p_val < 0.001:
+        return "Contribuição muito forte (p < 0,001)"
+    if p_val < 0.01:
+        return "Contribuição forte (p < 0,01)"
+    if p_val < 0.05:
+        return "Significativa (p < 0,05)"
+    return "Não significativa (p ≥ 0,05)"
 
 
 def evaluate(X, y):
@@ -47,17 +67,13 @@ def evaluate(X, y):
             p_val = float(2.0 * stats.t.sf(abs(t_stat), df=df_resid))
             neg_log_p = float(-np.log10(max(p_val, 1e-300)))
 
-        significant = bool(np.isfinite(p_val) and p_val < 0.05)
         rows.append({
-            "codigo": col,
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Unidade": SCHEMA[col]["unit"],
+            **feature_meta(col),
             "β padronizado": coef_std,
             "Estatística |t|": float(abs(t_stat)) if np.isfinite(t_stat) else np.nan,
             "p-value (critério)": p_val,
             "-log10(p)": neg_log_p,
-            "Significativa (α=5%)": "Sim (p < 0,05)" if significant else "Não (p ≥ 0,05)",
+            "Classificação": _classify_pvalue(p_val),
         })
 
     table = rank_rows_dataframe(rows, sort_col="p-value (critério)", ascending=True)

@@ -1,8 +1,7 @@
 import numpy as np
 from scipy import stats
 
-from analytics.feature_selection.common import rank_rows_dataframe
-from analytics.schema import SCHEMA
+from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "spearman",
@@ -10,6 +9,15 @@ METHOD_INFO = {
     "criterion": "|ρ| (magnitude da correlação monotônica por postos)",
     "direction": "Maior |ρ| -> maior prioridade (Top 1)",
     "formula": "ρ = corr(rank(X), rank(Y))",
+    "criterion_short": "|ρ|",
+    "ascending": False,
+    "bands": [
+        ("ρ ≥ +0,5", "Associação monotônica positiva forte"),
+        ("+0,2 ≤ ρ < +0,5", "Associação monotônica positiva moderada"),
+        ("|ρ| < 0,2", "Associação monotônica desprezível"),
+        ("−0,5 < ρ ≤ −0,2", "Associação monotônica negativa moderada"),
+        ("ρ ≤ −0,5", "Associação monotônica negativa forte"),
+    ],
 }
 
 
@@ -40,10 +48,7 @@ def evaluate(X, y):
             rho_val, p_val = stats.spearmanr(x_arr, y_arr)
 
         rows.append({
-            "codigo": col,
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Unidade": SCHEMA[col]["unit"],
+            **feature_meta(col),
             "Spearman (ρ)": float(rho_val) if np.isfinite(rho_val) else np.nan,
             "|ρ| (critério)": float(abs(rho_val)) if np.isfinite(rho_val) else np.nan,
             "p-value": float(p_val) if np.isfinite(p_val) else np.nan,

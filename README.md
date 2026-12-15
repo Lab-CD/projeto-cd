@@ -1,6 +1,6 @@
 # 🏀 Quadra em Dados
 
-Relatório interativo dos **Projetos 1, 2 e 3** de Laboratório de Ciência de Dados (UFAPE), desenvolvido em **Python e Flask**. A aplicação integra a análise descritiva univariada e auditoria de qualidade (Projeto 1), a descoberta de padrões via **algoritmos de Clustering** (Projeto 2) e a **Seleção de Variáveis (Feature Selection)** com 7 módulos independentes e Ranking Híbrido (Projeto 3) para o **Grupo 5 (Chicago Bulls e Minnesota Timberwolves)** e para todas as **30 equipes da NBA**. Resultados, gráficos, métodos, fundamentação matemática e interpretação crítica estão no próprio sistema web.
+Relatório interativo dos **Projetos 1, 2 e 3** de Laboratório de Ciência de Dados (UFAPE), desenvolvido em **Python e Flask**. A aplicação integra a análise descritiva univariada e auditoria de qualidade (Projeto 1), a descoberta de padrões via **algoritmos de Clustering** (Projeto 2) e a **Seleção de Variáveis (Feature Selection)** com 8 módulos independentes, Ranking Híbrido e análise de estabilidade (Projeto 3) para o **Grupo 5 (Chicago Bulls e Minnesota Timberwolves)** e para todas as **30 equipes da NBA**. Resultados, gráficos, métodos, fundamentação matemática e interpretação crítica estão no próprio sistema web.
 
 ## 🚀 Executar localmente
 
@@ -42,7 +42,7 @@ Use os filtros de equipe, variável, método ou medida e clique em **Atualizar a
 | `/clustering` | **Projeto 2 (Parte 1):** K-Means ($K = 2, 3, 4$), 6 perfis de clusters, 7 gráficos obrigatórios, Silhouette Score e teoria |
 | `/algoritmos` | **Projeto 2 (Parte 2):** Hierarchical, DBSCAN, GMM, Spectral e K-Means comparados + teoria matemática dos 5 algoritmos |
 | `/liga` | **Projeto 2 (Parte 3):** Clustering das 30 equipes por médias na temporada ou dos 2.238 registros time-partida + respostas às 6 questões norteadoras |
-| `/selecao-variaveis` | **Projeto 3:** Seleção de variáveis (Pearson, Spearman, p-value, VIF, Mutual Info, Random Forest, LASSO) e Ranking Híbrido |
+| `/selecao-variaveis` | **Projeto 3:** Seleção de variáveis (Pearson, Spearman, p-value, VIF, Mutual Info, Random Forest, LASSO, Permutation Importance), tabelas de critérios, Ranking Híbrido, estabilidade bootstrap e controle de vazamento |
 | `/relatorio` | Análise completa, interpretação, métodos e conclusões |
 
 A página **Relatório completo** reúne as explicações e a interpretação dos resultados. Os caminhos antigos `/sintese` e `/metodologia` redirecionam para suas seções nessa página.

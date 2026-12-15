@@ -56,6 +56,19 @@ def fmt(value, decimals=2):
     return str(value)
 
 
+def fmt_pvalue(value):
+    """p-values em notação científica com 2 casas na mantissa (padrão único para toda coluna de p-value)."""
+    if _is_missing(value):
+        return EMPTY_VALUE
+    value = float(value)
+    if not np.isfinite(value):
+        return "Indefinido"
+    if value == 0:
+        return "< 1,00 × 10^-300"
+    mantissa, exponent = f"{value:.2e}".split("e")
+    return f"{mantissa.replace('.', ',')} × 10^{int(exponent)}"
+
+
 def _is_number(value):
     return isinstance(value, Real) and not isinstance(value, (bool, np.bool_))
 

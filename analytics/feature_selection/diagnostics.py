@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from analytics.feature_selection.common import deterministic_exclusions_for_target
+from analytics.feature_selection.common import EXACT_IDENTITIES, leakage_exclusions, redundancy_exclusions
 from analytics.schema import MEASUREMENTS, SCHEMA
 
 
@@ -10,7 +10,14 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
     """Audita os 12 problemas clássicos de Feature Selection para o recorte e alvo ativos."""
     target_label = SCHEMA[target]["label"]
     target_orig = SCHEMA[target]["original"]
-    excluded_det = deterministic_exclusions_for_target(target) - {target}
+    leakage_reasons = leakage_exclusions(target)
+    excluded_det = set(leakage_reasons)
+    redundancy_reasons = (
+        redundancy_exclusions([c for c in MEASUREMENTS if c not in excluded_det | {target}])
+        if exclude_deterministic
+        else {}
+    )
+    code_by_sigla = {SCHEMA[col]["original"]: col for col in X.columns}
 
     # 1. Multicolinearidade via VIF
     vif_table = vif_result["table"]
@@ -22,6 +29,7 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
 
     # 2. Baixa variabilidade (CV < 5% ou variância ~ 0)
     low_var_cols = []
+    low_var_codes = []
     skewed_cols = []
     outlier_cols = []
     scales = {}
@@ -32,6 +40,7 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         scales[SCHEMA[col]["original"]] = std_v
         if std_v == 0 or (mean_v > 0 and (100.0 * std_v / mean_v) < 5.0):
             low_var_cols.append(SCHEMA[col]["original"])
+            low_var_codes.append(col)
         if len(vals) >= 3 and std_v > 0:
             g1 = float(stats.skew(vals, bias=False))
             if abs(g1) >= 1.0:
@@ -70,20 +79,29 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         {
             "Problema / Risco": "2. Redundância de Variáveis",
             "Diagnóstico na base": (
-                f"Relações exatas ou razões derivadas (ex.: FG_PCT = FGM/FGA, FG3_PCT = FG3M/FG3A, "
-                f"FT_PCT = FTM/FTA; para {target_orig}, determinísticas: {det_names})."
+                "Identidades exatas do box score: "
+                + "; ".join(identity["formula"] for identity in EXACT_IDENTITIES)
+                + f". Para o alvo {target_orig}, variáveis que o reconstroem (direta ou indiretamente): {det_names}."
             ),
-            "Tratamento aplicado": det_treatment,
+            "Tratamento aplicado": det_treatment + (
+                " Redundância exata entre candidatas: "
+                + ", ".join(SCHEMA[c]["original"] for c in sorted(redundancy_reasons))
+                + " removida(s), mantendo as parcelas (nenhuma informação perdida)."
+                if redundancy_reasons else ""
+            ),
         },
         {
             "Problema / Risco": "3. Data Leakage (Vazamento de Dados)",
             "Diagnóstico na base": (
                 "IDs, WL (vitória/derrota) e acumulados (W, L, W_PCT) carregam o resultado final ou "
-                "informação futura; além disso, estatísticas do próprio jogo são contemporâneas ao alvo."
+                "informação futura. Vazamento determinístico: variáveis que recompõem o alvo por identidade "
+                "exata, inclusive por caminhos indiretos (ex.: FG_PCT · FGA = FGM, componente de PTS). "
+                "Além disso, estatísticas do próprio jogo são contemporâneas ao alvo."
             ),
             "Tratamento aplicado": (
-                "W, L, W_PCT e WL foram excluídos das candidatas. Em modelos preditivos futuros (pré-jogo), "
-                "as variáveis selecionadas devem usar médias móveis/defasadas (t-1)."
+                "W, L, W_PCT e WL foram excluídos das candidatas. "
+                + (f"Removidas por reconstruírem o alvo: {det_names}. " if (exclude_deterministic and excluded_det) else "")
+                + "Em modelos preditivos pré-jogo, as variáveis selecionadas devem usar médias móveis/defasadas (t-1)."
             ),
         },
         {
@@ -91,7 +109,10 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
             "Diagnóstico na base": (
                 f"Amostra de n = {len(X)} jogos frente a {X.shape[1]} preditores (razão n/p = {len(X)/max(1, X.shape[1]):.1f})."
             ),
-            "Tratamento aplicado": "Uso de validação cruzada no LASSO (LassoCV), profundidade limitada no Random Forest e seleção Top K.",
+            "Tratamento aplicado": (
+                "Validação cruzada no LASSO (LassoCV), R² out-of-bag no Random Forest, Permutation Importance "
+                "medida em folds de teste, profundidade limitada nas árvores e seleção Top K."
+            ),
         },
         {
             "Problema / Risco": "5. Variáveis Irrelevantes",
@@ -127,8 +148,15 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         },
         {
             "Problema / Risco": "10. Instabilidade das Variáveis",
-            "Diagnóstico na base": "Alterações entre subconjuntos de jogos ou entre equipes distintas (Bulls vs. Wolves).",
-            "Tratamento aplicado": "Semente fixa (random_state=42), validação cruzada no LASSO e comparação explícita entre times.",
+            "Diagnóstico na base": (
+                "O ranking pode mudar quando a amostra de jogos muda (n pequeno, preditores correlacionados) "
+                "ou entre equipes distintas (Bulls vs. Wolves)."
+            ),
+            "Tratamento aplicado": (
+                "Medida por bootstrap: o Ranking Híbrido é recalculado em reamostras dos jogos e cada variável "
+                "recebe a frequência com que fica no Top N (aba Problemas, seção Estabilidade). Comparação "
+                "explícita entre times e semente fixa para reprodutibilidade."
+            ),
         },
         {
             "Problema / Risco": "11. Variáveis com Escalas Diferentes",
@@ -141,7 +169,10 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         {
             "Problema / Risco": "12. Viés de Seleção",
             "Diagnóstico na base": "Escolher apenas uma técnica favorece o viés dela (ex.: só linearidade ou só árvores).",
-            "Tratamento aplicado": "Ranking Híbrido multi-critério integrando estatística clássica, regularização L1 e modelos não lineares.",
+            "Tratamento aplicado": (
+                "Ranking Híbrido multi-critério integrando estatística clássica, regularização L1 e modelos não "
+                "lineares. O VIF não vota no ranking (não usa o alvo) e entra como alerta de redundância."
+            ),
         },
     ]
 
@@ -150,20 +181,27 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         problematic_vars.append({
             "Variável": SCHEMA[col]["label"],
             "Sigla": SCHEMA[col]["original"],
-            "Motivo": f"Identidade aritmética exata / vazamento direto com o alvo {target_label} ({target_orig}).",
+            "Motivo": f"Vazamento para o alvo {target_label} ({target_orig}): {leakage_reasons[col]}",
             "Ação": "Removida antes da seleção" if exclude_deterministic else "Mantida (modo exploratório)",
+        })
+    for col, reason in sorted(redundancy_reasons.items()):
+        problematic_vars.append({
+            "Variável": SCHEMA[col]["label"],
+            "Sigla": SCHEMA[col]["original"],
+            "Motivo": f"Redundância exata: {reason}",
+            "Ação": "Removida antes da seleção",
         })
     for col_sigla in severe_vif:
         problematic_vars.append({
-            "Variável": col_sigla,
+            "Variável": SCHEMA[code_by_sigla[col_sigla]]["label"] if col_sigla in code_by_sigla else col_sigla,
             "Sigla": col_sigla,
             "Motivo": "Multicolinearidade severa (VIF ≥ 10) com outras variáveis independentes.",
-            "Ação": "Sinalizada pelo módulo VIF e penalizada pelo LASSO L1",
+            "Ação": "Sinalizada como alerta no Ranking Híbrido e penalizada pelo LASSO L1",
         })
-    for col_sigla in low_var_cols:
+    for col in low_var_codes:
         problematic_vars.append({
-            "Variável": col_sigla,
-            "Sigla": col_sigla,
+            "Variável": SCHEMA[col]["label"],
+            "Sigla": SCHEMA[col]["original"],
             "Motivo": "Baixíssima variabilidade relativa (CV < 5%, concentrada em valor único).",
             "Ação": "Mantida com alerta de baixa informatividade",
         })
@@ -172,5 +210,6 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         "checklist_table": pd.DataFrame(checklist),
         "problematic_table": pd.DataFrame(problematic_vars),
         "excluded_deterministic": [SCHEMA[c]["original"] for c in sorted(excluded_det)],
+        "excluded_redundant": [SCHEMA[c]["original"] for c in sorted(redundancy_reasons)],
         "severe_vif_count": len(severe_vif),
     }

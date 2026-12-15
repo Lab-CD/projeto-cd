@@ -1,8 +1,7 @@
 import numpy as np
 from scipy import stats
 
-from analytics.feature_selection.common import rank_rows_dataframe
-from analytics.schema import SCHEMA
+from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "pearson",
@@ -10,6 +9,15 @@ METHOD_INFO = {
     "criterion": "|r| (magnitude da correlação linear)",
     "direction": "Maior |r| -> maior prioridade (Top 1)",
     "formula": "r = Σ(xᵢ − x̄)(yᵢ − ȳ) / √[Σ(xᵢ − x̄)² · Σ(yᵢ − ȳ)²]",
+    "criterion_short": "|r|",
+    "ascending": False,
+    "bands": [
+        ("r ≥ +0,5", "Relação linear positiva forte"),
+        ("+0,2 ≤ r < +0,5", "Relação linear positiva fraca/moderada"),
+        ("|r| < 0,2", "Ausência de relação linear significativa"),
+        ("−0,5 < r ≤ −0,2", "Relação linear negativa fraca/moderada"),
+        ("r ≤ −0,5", "Relação linear negativa forte"),
+    ],
 }
 
 
@@ -40,10 +48,7 @@ def evaluate(X, y):
             r_val, p_val = stats.pearsonr(x_arr, y_arr)
 
         rows.append({
-            "codigo": col,
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Unidade": SCHEMA[col]["unit"],
+            **feature_meta(col),
             "Pearson (r)": float(r_val) if np.isfinite(r_val) else np.nan,
             "|r| (critério)": float(abs(r_val)) if np.isfinite(r_val) else np.nan,
             "p-value": float(p_val) if np.isfinite(p_val) else np.nan,

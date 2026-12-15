@@ -2,7 +2,31 @@ import numpy as np
 import plotly.graph_objects as go
 
 from analytics.charts import style_figure
+from analytics.feature_selection.hybrid import hybrid_rank_columns
 from config import TEAMS
+
+
+def _banded_bar_figure(values, y_labels, bands, value_text, hover_suffix):
+    """Barras horizontais divididas em séries por faixa, para que a legenda explique as cores."""
+    figure = go.Figure()
+    for band_name, color, predicate in bands:
+        mask = [predicate(v) for v in values]
+        if not any(mask):
+            continue
+        figure.add_trace(go.Bar(
+            x=[v for v, m in zip(values, mask) if m],
+            y=[lab for lab, m in zip(y_labels, mask) if m],
+            orientation="h",
+            name=band_name,
+            marker_color=color,
+            text=[value_text(v) for v, m in zip(values, mask) if m],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>" + hover_suffix + "<extra>" + band_name + "</extra>",
+        ))
+    figure.update_layout(showlegend=True, barmode="overlay")
+    figure.update_yaxes(categoryorder="array", categoryarray=list(y_labels))
+    return figure
 
 
 def build_technique_bar_chart(method_result, target_label, top_n=5):
@@ -13,9 +37,9 @@ def build_technique_bar_chart(method_result, target_label, top_n=5):
     y_labels = [f"#{int(row['Rank'])} {row['Variável']} ({row['Sigla']})" for _, row in table.iterrows()]
     if key == "pvalue":
         x_values = table["-log10(p)"].to_numpy(dtype=float)
-        x_title = "-log10(p-value) (maior = mais significativa)"
+        x_title = "−log10(p-value) (adimensional; maior = mais significativa)"
         text_labels = [
-            f"p={val:.2e}" if np.isfinite(val) else "—"
+            f"p = {val:.2e}".replace(".", ",") if np.isfinite(val) else "—"
             for val in table["p-value (critério)"]
         ]
     else:
@@ -37,6 +61,7 @@ def build_technique_bar_chart(method_result, target_label, top_n=5):
         cliponaxis=False,
         hovertemplate="<b>%{y}</b><br>" + x_title + ": %{x:.4f}<extra></extra>",
     ))
+    figure.update_layout(showlegend=True)
 
     return style_figure(
         figure,
@@ -56,13 +81,14 @@ def build_hybrid_score_chart(hybrid_df, target_label, top_n=5):
         x=scores,
         y=y_labels,
         orientation="h",
-        name="Score Híbrido (%)",
+        name="Score Híbrido (Borda, %)",
         marker_color="#24745c",
         text=[f"{s:.1f}%".replace(".", ",") for s in scores],
         textposition="outside",
         cliponaxis=False,
         hovertemplate="<b>%{y}</b><br>Score Híbrido: %{x:.2f}%<extra></extra>",
     ))
+    figure.update_layout(showlegend=True)
 
     figure.update_xaxes(range=[0, 115])
     return style_figure(
@@ -74,9 +100,9 @@ def build_hybrid_score_chart(hybrid_df, target_label, top_n=5):
     )
 
 
-def build_hybrid_rank_heatmap(hybrid_df, selected_methods, method_labels, target_label, top_n=10):
+def build_hybrid_rank_heatmap(hybrid_df, target_label, top_n=10):
     sub = hybrid_df.head(top_n).iloc[::-1]
-    rank_cols = [col for col in sub.columns if col.startswith("Rank ") and col != "Rank Médio"]
+    rank_cols = hybrid_rank_columns(sub)
 
     z_matrix = sub[rank_cols].to_numpy(dtype=float)
     y_labels = [f"{row['Variável']} ({row['Sigla']})" for _, row in sub.iterrows()]
@@ -105,25 +131,19 @@ def build_hybrid_rank_heatmap(hybrid_df, selected_methods, method_labels, target
 def build_vif_chart(vif_result):
     table = vif_result["table"].sort_values("VIF (critério)", ascending=True)
     y_labels = [f"{row['Variável']} ({row['Sigla']})" for _, row in table.iterrows()]
-    vif_vals = table["VIF (critério)"].to_numpy(dtype=float)
+    vif_vals = [float(v) if np.isfinite(v) else 1e6 for v in table["VIF (critério)"]]
 
-    colors = [
-        "#bc3545" if val >= 10 else "#d97724" if val >= 5 else "#1c705c"
-        for val in vif_vals
-    ]
-
-    figure = go.Figure(go.Bar(
-        x=vif_vals,
-        y=y_labels,
-        orientation="h",
-        name="VIF",
-        marker_color=colors,
-        text=[f"{v:.2f}".replace(".", ",") if np.isfinite(v) else "∞" for v in vif_vals],
-        textposition="outside",
-        cliponaxis=False,
-        hovertemplate="<b>%{y}</b><br>VIF: %{x:.2f}<extra></extra>",
-    ))
-
+    figure = _banded_bar_figure(
+        vif_vals,
+        y_labels,
+        [
+            ("Baixa (VIF < 5)", "#1c705c", lambda v: v < 5),
+            ("Moderada (5 ≤ VIF < 10)", "#d97724", lambda v: 5 <= v < 10),
+            ("Severa (VIF ≥ 10)", "#bc3545", lambda v: v >= 10),
+        ],
+        lambda v: f"{v:.2f}".replace(".", ",") if v < 1e6 else "∞",
+        "VIF: %{x:.2f}",
+    )
     figure.add_vline(x=5, line_dash="dash", line_color="#d97724", annotation_text="VIF = 5 (atenção)")
     figure.add_vline(x=10, line_dash="dot", line_color="#bc3545", annotation_text="VIF = 10 (severo)")
 
@@ -174,4 +194,33 @@ def build_teams_target_comparison_chart(team_comparison, target_label, top_n=5):
         "Variável independente (Sigla)",
         "Score Híbrido (%)",
         430,
+    )
+
+
+def build_stability_chart(stability, target_label):
+    table = stability["table"].head(12).iloc[::-1]
+    freq_col = stability["freq_col"]
+    freqs = table[freq_col].to_numpy(dtype=float).tolist()
+    y_labels = [f"{row['Variável']} ({row['Sigla']})" for _, row in table.iterrows()]
+
+    figure = _banded_bar_figure(
+        freqs,
+        y_labels,
+        [
+            ("Estável (≥ 80%)", "#1c705c", lambda f: f >= 80),
+            ("Moderada (50–80%)", "#d97724", lambda f: 50 <= f < 80),
+            ("Instável (< 50%)", "#bc3545", lambda f: f < 50),
+        ],
+        lambda f: f"{f:.1f}%".replace(".", ","),
+        "No Top " + str(stability["top_n"]) + " em %{x:.1f}% das reamostras",
+    )
+    figure.add_vline(x=80, line_dash="dash", line_color="#1c705c")
+    figure.add_vline(x=50, line_dash="dot", line_color="#bc3545")
+    figure.update_xaxes(range=[0, 115])
+    return style_figure(
+        figure,
+        f"Estabilidade bootstrap ({stability['n_boot']} reamostras) · Top {stability['top_n']} híbrido · Alvo: {target_label}",
+        f"Frequência no Top {stability['top_n']} híbrido (% das reamostras)",
+        "Variável independente",
+        max(400, 160 + 30 * len(table)),
     )

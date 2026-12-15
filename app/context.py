@@ -1,18 +1,24 @@
 """Shared dataset loading and filter context for all projects."""
+from collections import OrderedDict
+
 from analytics.clustering import CLUSTERING_ALGORITHMS, aggregate_team_profiles, prepare_full_league_dataset
 from analytics.clustering_service import ClusteringAnalysis
 from analytics.data import load_dataset, prepare_dataset, source_metadata
 from analytics.descriptive import describe_by_team
 from analytics.feature_selection import (
     DEFAULT_HYBRID_METHODS,
+    HYBRID_TECHNIQUES,
     TECHNIQUE_LABELS,
     TOP_N_OPTIONS,
     compare_teams_for_target,
+    compute_method_results,
     run_feature_selection,
+    run_stability,
 )
 from analytics.feature_selection_charts import (
     build_hybrid_rank_heatmap,
     build_hybrid_score_chart,
+    build_stability_chart,
     build_teams_target_comparison_chart,
     build_technique_bar_chart,
     build_vif_chart,
@@ -20,7 +26,7 @@ from analytics.feature_selection_charts import (
 from analytics.outliers import METHODS, detect_outliers
 from analytics.quality import audit_quality
 from analytics.schema import SCHEMA
-from app.formatting import chart_html, table_html
+from app.formatting import chart_html, fmt_pvalue, table_html
 from config import CLUSTER_K_VALUES, IQR_FACTOR, TEAMS, VARIABLES
 
 BOTH_TEAMS = "ambos"
@@ -123,6 +129,7 @@ def base_context(
         "k_values": CLUSTER_K_VALUES,
         "league_modes": LEAGUE_MODES,
         "techniques": TECHNIQUE_LABELS,
+        "hybrid_techniques": HYBRID_TECHNIQUES,
         "top_n_options": TOP_N_OPTIONS,
         "selected_team": team_id,
         "variable": variable,
@@ -837,35 +844,80 @@ def clustering_part3_context(project, context):
     return bundle
 
 
-def _clean_ranking_table(df):
-    return df.drop(columns=["codigo"], errors="ignore")
+FS_CACHE_SIZE = 96
 
 
-def feature_selection_context(project, context):
-    visible_teams = context["visible_teams"]
-    scope_df = project["df"].loc[project["df"]["time_id"].isin(visible_teams)].copy()
+def _fs_cache_get(project, key, compute):
+    """Cache LRU por processo: os modelos (RF, LassoCV, permutação, bootstrap) só rodam uma vez
+    por combinação recorte × alvo × tratamento de vazamento."""
+    cache = project.setdefault("_feature_selection_cache", OrderedDict())
+    if key in cache:
+        cache.move_to_end(key)
+        return cache[key]
+    value = compute()
+    cache[key] = value
+    if len(cache) > FS_CACHE_SIZE:
+        cache.popitem(last=False)
+    return value
 
-    target = context["variable"]
-    technique = context["technique"]
-    top_n = context["top_n"]
-    exclude_det = context["leakage_mode"] == "sem_vazamento"
-    hybrid_methods = context["hybrid_methods"]
 
-    fs_result = run_feature_selection(
+def _cached_method_results(project, team_ids, target, exclude_det):
+    def compute():
+        scope_df = project["df"].loc[project["df"]["time_id"].isin(team_ids)]
+        return compute_method_results(scope_df, target, exclude_deterministic=exclude_det)
+
+    return _fs_cache_get(project, ("methods", tuple(sorted(team_ids)), target, exclude_det), compute)
+
+
+def _cached_feature_selection(project, team_ids, target, exclude_det, hybrid_methods):
+    scope_df = project["df"].loc[project["df"]["time_id"].isin(team_ids)]
+    return run_feature_selection(
         scope_df,
         target=target,
         selected_hybrid_methods=hybrid_methods,
         exclude_deterministic=exclude_det,
+        precomputed=_cached_method_results(project, team_ids, target, exclude_det),
     )
+
+
+def _clean_ranking_table(df):
+    clean = df.drop(columns=["codigo"], errors="ignore").copy()
+    for column in clean.columns:
+        if "p-value" in column:
+            clean[column] = clean[column].map(fmt_pvalue)
+    return clean
+
+
+def feature_selection_context(project, context):
+    visible_teams = list(context["visible_teams"])
+    target = context["variable"]
+    technique = context["technique"]
+    top_n = context["top_n"]
+    exclude_det = context["leakage_mode"] == "sem_vazamento"
+    hybrid_methods = tuple(context["hybrid_methods"])
+
+    fs_result = _cached_feature_selection(project, visible_teams, target, exclude_det, hybrid_methods)
     active_method = fs_result["methods"][technique]
     hybrid_df = fs_result["hybrid_table"]
+    used_hybrid = tuple(fs_result["selected_hybrid_methods"])
 
+    team_results = {
+        team_id: _cached_feature_selection(project, [team_id], target, exclude_det, hybrid_methods)
+        for team_id in TEAMS
+    }
     team_comparison = compare_teams_for_target(
         project["df"],
         target=target,
         selected_hybrid_methods=hybrid_methods,
         exclude_deterministic=exclude_det,
         top_n=top_n,
+        team_results=team_results,
+    )
+
+    stability = _fs_cache_get(
+        project,
+        ("stability", tuple(sorted(visible_teams)), target, exclude_det, used_hybrid, top_n),
+        lambda: run_stability(fs_result, top_n=top_n),
     )
 
     method_cards = []
@@ -878,6 +930,8 @@ def feature_selection_context(project, context):
             "direction": method_res["direction"],
             "formula": method_res["formula"],
             "criteria_notes": method_res["criteria_notes"],
+            "criteria_table": table_html(method_res["criteria_table"]),
+            "bands_table": table_html(method_res["bands_table"]),
             "top3_table": table_html(clean_df.head(3)),
             "top5_table": table_html(clean_df.head(5)),
             "top10_table": table_html(clean_df.head(10)),
@@ -889,11 +943,15 @@ def feature_selection_context(project, context):
 
     clean_active = _clean_ranking_table(active_method["table"])
     clean_hybrid = _clean_ranking_table(hybrid_df)
+    stability_df = stability["table"]
 
     return {
         "fs": fs_result,
         "active_method": active_method,
+        "active_criteria_table": table_html(active_method["criteria_table"]),
+        "active_bands_table": table_html(active_method["bands_table"]),
         "method_cards": method_cards,
+        "used_hybrid_labels": [TECHNIQUE_LABELS[key] for key in used_hybrid],
         "active_top3_table": table_html(clean_active.head(3)),
         "active_top5_table": table_html(clean_active.head(5)),
         "active_top10_table": table_html(clean_active.head(10)),
@@ -909,15 +967,19 @@ def feature_selection_context(project, context):
             build_hybrid_score_chart(hybrid_df, fs_result["target_label"], top_n=top_n)
         ),
         "hybrid_heatmap_chart": chart_html(
-            build_hybrid_rank_heatmap(
-                hybrid_df,
-                hybrid_methods,
-                TECHNIQUE_LABELS,
-                fs_result["target_label"],
-                top_n=top_n,
-            )
+            build_hybrid_rank_heatmap(hybrid_df, fs_result["target_label"], top_n=top_n)
         ),
         "vif_chart": chart_html(build_vif_chart(fs_result["methods"]["vif"])),
+        "stability": stability,
+        "stability_table": table_html(_clean_ranking_table(stability_df)),
+        "stability_chart": chart_html(
+            build_stability_chart(stability, fs_result["target_label"])
+        ),
+        "stable_siglas": stability_df.loc[stability_df[stability["freq_col"]] >= 80, "Sigla"].tolist(),
+        "unstable_top_siglas": [
+            sigla for sigla in hybrid_df.head(top_n)["Sigla"]
+            if float(stability_df.loc[stability_df["Sigla"] == sigla, stability["freq_col"]].iloc[0]) < 50
+        ],
         "team_comparison": team_comparison,
         "team_comparison_table": table_html(team_comparison["comparison_table"]),
         "team_comparison_chart": chart_html(

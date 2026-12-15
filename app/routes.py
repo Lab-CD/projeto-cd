@@ -15,10 +15,12 @@ from flask import (
 from analytics.clustering import CLUSTERING_ALGORITHMS
 from analytics.feature_selection import (
     DEFAULT_HYBRID_METHODS,
+    HYBRID_TECHNIQUES,
     TECHNIQUE_LABELS,
     TOP_N_OPTIONS,
 )
 from analytics.outliers import METHODS
+from analytics.schema import MEASUREMENTS
 from app.context import (
     LEAGUE_MODES,
     MEASURES,
@@ -116,7 +118,7 @@ PROJECTS = {
 }
 
 
-def read_selection():
+def read_selection(page_name=None):
     hybrid_raw = request.args.getlist("hibrido")
     hybrid_methods = tuple(hybrid_raw) if hybrid_raw else DEFAULT_HYBRID_METHODS
 
@@ -147,11 +149,18 @@ def read_selection():
         "leakage_mode": {"sem_vazamento", "exploratorio"},
     }
 
+    # Projeto 3: qualquer estatística do box score pode ser alvo. Nas demais páginas, um alvo
+    # exclusivo do Projeto 3 (vindo da navegação) volta para o padrão em vez de gerar erro.
+    if page_name == "feature_selection":
+        allowed_values["variable"] = set(MEASUREMENTS)
+    elif selection["variable"] in MEASUREMENTS and selection["variable"] not in VARIABLES:
+        selection["variable"] = "pontos"
+
     for field, chosen_value in selection.items():
         if chosen_value not in allowed_values[field]:
             abort(400, description=INVALID_SELECTION_MESSAGE)
     for h_method in hybrid_methods:
-        if h_method not in TECHNIQUE_LABELS:
+        if h_method not in HYBRID_TECHNIQUES:
             abort(400, description=INVALID_SELECTION_MESSAGE)
 
     selection["k"] = int(selection["k"])
@@ -171,7 +180,9 @@ def render_report(page_name):
     project = current_app.extensions["project"]
     _, page_title, build_page_context = PAGES[page_name]
 
-    context = base_context(project, **read_selection())
+    context = base_context(project, **read_selection(page_name))
+    if page_name == "feature_selection":
+        context["variables"] = MEASUREMENTS
     if page_name == "clustering_part3":
         context["source"] = project["league_source"]
     try:

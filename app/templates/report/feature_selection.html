@@ -5,7 +5,7 @@
 {% endblock %}
 
 {% block description %}
-  Descoberta das variáveis independentes (X) mais relevantes para prever a variável alvo escolhida (Target: {{ fs.target_label }} · {{ fs.target_original }}) em {{ scope_label }}, integrando 7 módulos independentes e Ranking Híbrido.
+  Descoberta das variáveis independentes (X) mais relevantes para prever a variável alvo escolhida (Target: {{ fs.target_label }} · {{ fs.target_original }}) em {{ scope_label }}, integrando 8 módulos independentes e Ranking Híbrido.
 {% endblock %}
 
 {% block content %}
@@ -28,23 +28,26 @@
     <article class="metric">
       <span class="metric-label">ALERTAS VIF SEVEROS (≥ 10)</span>
       <strong>{{ fs.diagnostics.severe_vif_count }}</strong>
-      <span>Exclusões determinísticas: {{ fs.diagnostics.excluded_deterministic|length }}</span>
+      <span>Exclusões por vazamento: {{ fs.diagnostics.excluded_deterministic|length }} · por redundância: {{ fs.diagnostics.excluded_redundant|length }}</span>
     </article>
   </section>
 
   <section class="panel prose">
     <h2>Contextualização — Alvo vs. Variáveis Independentes (OBS-1 e OBS-2)</h2>
     <p>
-      Antes de treinar modelos de Aprendizado de Máquina ou Aprendizado Profundo, é indispensável responder com rigor estatístico: <strong>quais variáveis independentes ($X$) explicam e ajudam a prever a variável dependente escolhida ($Y = \text{ {{ fs.target_original }} }$)</strong>? Como destacado nas observações do projeto, a escolha de variáveis <strong>não pode ser aleatória</strong> e <strong>varia tanto conforme o alvo quanto conforme a equipe analisada</strong>.
+      Antes de treinar modelos de Aprendizado de Máquina ou Aprendizado Profundo, é indispensável responder com rigor estatístico: <strong>quais variáveis independentes (<em>X</em>) explicam e ajudam a prever a variável dependente escolhida (<em>Y</em> = {{ fs.target_original }})</strong>? Como destacado nas observações do projeto, a escolha de variáveis <strong>não pode ser aleatória</strong> e <strong>varia tanto conforme o alvo quanto conforme a equipe analisada</strong>.
     </p>
     <div class="callout compact">
       <strong>Tratamento prévio ativo ({{ 'Sem vazamento determinístico' if leakage_mode == 'sem_vazamento' else 'Modo exploratório' }}):</strong>
       <p>
         Identificadores (<code>Team_ID</code>, <code>Game_ID</code>), texto/data (<code>MATCHUP</code>, <code>GAME_DATE</code>, <code>TEAM_NAME</code>), o resultado final (<code>WL</code>) e acumulados de tabela (<code>W</code>, <code>L</code>, <code>W_PCT</code>) foram removidos das candidatas por representarem informação não numérica ou vazamento direto de resultado.
         {% if fs.diagnostics.excluded_deterministic %}
-          Para o alvo <strong>{{ fs.target_original }}</strong>, as variáveis com identidade aritmética exata são:
+          Para o alvo <strong>{{ fs.target_original }}</strong>, as variáveis que o reconstroem por identidade aritmética exata — diretamente (parcelas da soma) ou indiretamente (ex.: <code>FG_PCT · FGA = FGM</code>) — são:
           <strong>{{ fs.diagnostics.excluded_deterministic|join(', ') }}</strong>
-          ({{ 'excluídas antes da seleção definitiva para evitar colinearidade perfeita e vazamento direto' if leakage_mode == 'sem_vazamento' else 'mantidas neste modo exploratório para evidenciar o colapso de VIF e R²' }}).
+          ({{ 'excluídas antes da seleção definitiva para evitar vazamento e colinearidade perfeita; o motivo de cada uma está na aba Problemas' if leakage_mode == 'sem_vazamento' else 'mantidas neste modo exploratório para evidenciar o colapso de VIF, p-values e R²' }}).
+        {% endif %}
+        {% if fs.diagnostics.excluded_redundant %}
+          Também foi(ram) removida(s) por <strong>redundância exata</strong> entre candidatas: <strong>{{ fs.diagnostics.excluded_redundant|join(', ') }}</strong> — total que é soma exata de parcelas que continuam no conjunto (ex.: <code>REB = OREB + DREB</code>), o que causaria colinearidade perfeita (VIF → ∞) sem acrescentar informação.
         {% endif %}
       </p>
     </div>
@@ -59,7 +62,7 @@
         Técnica Selecionada (Top 3, 5, 10)
       </button>
       <button class="tab" role="tab" id="tab-p3-todas" aria-controls="painel-p3-todas" aria-selected="false" tabindex="-1">
-        Todas as 7 Técnicas (Módulos)
+        Todas as 8 Técnicas (Módulos)
       </button>
       <button class="tab" role="tab" id="tab-p3-auditoria" aria-controls="painel-p3-auditoria" aria-selected="false" tabindex="-1">
         Problemas, VIF &amp; Relatório Técnico
@@ -72,26 +75,30 @@
         <p>
           Nenhuma técnica isolada captura simultaneamente relações lineares, monotônicas, não lineares, interações e multicolinearidade. Selecione abaixo quais técnicas deseja combinar no <strong>Ranking Híbrido</strong> para prever <strong>{{ fs.target_label }} ({{ fs.target_original }})</strong> em <strong>{{ scope_label }}</strong>:
         </p>
+        <p class="small-copy">
+          <strong>Critério híbrido:</strong> média dos postos (Borda) nas técnicas escolhidas — <code>Score = 100 · (p − Rank Médio) / (p − 1)</code>, em que <code>p</code> é o número de candidatas. Ativas agora: <strong>{{ used_hybrid_labels|join(', ') }}</strong>.
+          O <strong>VIF não vota</strong> no ranking: ele mede redundância entre as próprias variáveis independentes e não usa o alvo, então ordenar por VIF não indica relevância para {{ fs.target_original }}. Ele aparece nas colunas <em>VIF</em> e <em>Alerta de redundância</em> como filtro de qualidade.
+        </p>
 
-        <form class="filters" method="get" action="{{ url_for('report.feature_selection') }}" aria-label="Configurar técnicas do Ranking Híbrido">
+        <form class="hybrid-picker" method="get" action="{{ url_for('report.feature_selection') }}" aria-label="Configurar técnicas do Ranking Híbrido">
           <input type="hidden" name="time" value="{{ selected_team }}">
           <input type="hidden" name="variavel" value="{{ variable }}">
           <input type="hidden" name="tecnica" value="{{ technique }}">
           <input type="hidden" name="top_n" value="{{ top_n }}">
           <input type="hidden" name="vazamento" value="{{ leakage_mode }}">
-          <div class="cluster-mini-stats" style="border-top: none; padding-top: 0; width: 100%;">
-            {% for key, label in techniques.items() %}
-              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--ink);">
-                <input
-                  type="checkbox"
-                  name="hibrido"
-                  value="{{ key }}"
-                  {{ 'checked' if key in hybrid_methods else '' }}
-                >
+          <fieldset class="hybrid-options">
+            <legend>Técnicas combinadas no ranking</legend>
+            {% for key, label in hybrid_techniques.items() %}
+              <label class="hybrid-option">
+                <input type="checkbox" name="hibrido" value="{{ key }}" {{ 'checked' if key in hybrid_methods else '' }}>
                 <span>{{ label }}</span>
               </label>
             {% endfor %}
-          </div>
+            <label class="hybrid-option is-disabled" title="O VIF não usa o alvo; entra no ranking só como alerta de redundância.">
+              <input type="checkbox" disabled>
+              <span>{{ techniques['vif'] }} · somente alerta</span>
+            </label>
+          </fieldset>
           <button type="submit" class="button">
             Recalcular Ranking Híbrido
             <span aria-hidden="true">↗</span>
@@ -159,6 +166,16 @@
           </article>
         </div>
 
+        <h3>Tabela de Critérios — o que leva uma variável ao Top 1, Top 3, Top 5 e Top 10</h3>
+        <p class="small-copy">Valor do critério da variável em cada posição de corte: para entrar no Top N, a candidata precisa atingir pelo menos o valor da variável que ocupa a N-ésima posição.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de critérios da técnica selecionada">
+          {{ active_criteria_table }}
+        </div>
+        <h3>Faixas de interpretação do critério</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Faixas de interpretação da técnica selecionada">
+          {{ active_bands_table }}
+        </div>
+
         <div class="chart">{{ technique_bar_chart }}</div>
 
         <h3>Top 3 Variáveis — {{ active_method.name }}</h3>
@@ -187,7 +204,7 @@
 
     <section class="tab-panel" role="tabpanel" id="painel-p3-todas" aria-labelledby="tab-p3-todas" hidden>
       <section class="panel prose">
-        <h2>Resultados Individuais dos 7 Módulos Independentes</h2>
+        <h2>Resultados Individuais dos 8 Módulos Independentes</h2>
         <p>
           Cada técnica abaixo é executada por um módulo Python independente em <code>analytics/feature_selection/</code>, apresentando sua tabela de critérios internos e os recortes <strong>Top 3</strong>, <strong>Top 5</strong> e <strong>Top 10</strong> para prever <strong>{{ fs.target_label }}</strong> em <strong>{{ scope_label }}</strong>.
         </p>
@@ -201,6 +218,16 @@
               <code>{{ card.formula }}</code>
             </p>
             <p>{{ card.criteria_notes }}</p>
+            <h4>Tabela de critérios (Top 1 · Top 3 · Top 5 · Top 10)</h4>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de critérios de {{ card.name }}">
+              {{ card.criteria_table }}
+            </div>
+            <details>
+              <summary>Faixas de interpretação de {{ card.name }}</summary>
+              <div class="table-scroll details-body" tabindex="0" role="region" aria-label="Faixas de {{ card.name }}">
+                {{ card.bands_table }}
+              </div>
+            </details>
             <p class="small-copy">
               <strong>Top 3:</strong> {{ card.top3_siglas|join(', ') }} ·
               <strong>Top 5:</strong> {{ card.top5_siglas|join(', ') }} ·
@@ -229,6 +256,30 @@
       </section>
 
       <section class="panel prose">
+        <h2>Estabilidade da Seleção (Bootstrap)</h2>
+        <p>
+          Para medir a <strong>instabilidade das variáveis</strong>, o Ranking Híbrido ({{ used_hybrid_labels|join(', ') }}) foi recalculado em <strong>{{ stability.n_boot }} reamostras bootstrap</strong> dos {{ fs.n_samples }} jogos de {{ scope_label }}. A tabela mostra em quantas reamostras cada variável ficou no <strong>Top {{ stability.top_n }}</strong>: ≥ 80% indica seleção estável; &lt; 50% indica que a posição depende de poucos jogos.
+        </p>
+        <p>
+          {% if stable_siglas %}
+            Variáveis estáveis (≥ 80%): <code>{{ stable_siglas|join(', ') }}</code>.
+          {% else %}
+            Nenhuma variável atingiu 80% de permanência no Top {{ stability.top_n }} — a seleção para este recorte é sensível à amostra.
+          {% endif %}
+          {% if unstable_top_siglas %}
+            Atenção: <code>{{ unstable_top_siglas|join(', ') }}</code> está(ão) no Top {{ top_n }} híbrido atual, mas aparece(m) em menos da metade das reamostras — escolha frágil.
+          {% endif %}
+        </p>
+        <div class="chart">{{ stability_chart }}</div>
+        <details>
+          <summary>Tabela completa de estabilidade</summary>
+          <div class="table-scroll details-body" tabindex="0" role="region" aria-label="Estabilidade bootstrap das variáveis">
+            {{ stability_table }}
+          </div>
+        </details>
+      </section>
+
+      <section class="panel prose">
         <h2>Checklist Completo dos 12 Riscos em Feature Selection</h2>
         <p>
           Auditoria sistemática dos 12 problemas críticos que comprometem a qualidade preditiva, a interpretação e a generalização de modelos de Machine Learning e Deep Learning:
@@ -242,6 +293,12 @@
         <h2>Relatório Técnico, Critérios Matemáticos e Limitações</h2>
         <p>
           <strong>Seleção de Variáveis vs. Redução de Dimensionalidade:</strong> É fundamental distinguir <em>Feature Selection</em> de técnicas de redução de dimensionalidade como o <strong>PCA (Análise de Componentes Principais)</strong>. Enquanto o PCA cria novas variáveis sintéticas (componentes) por combinações lineares das originais — perdendo a interpretabilidade direta de cada estatística de jogo —, a <strong>Seleção de Variáveis</strong> preserva as métricas originais do basquete (como <code>FGA</code>, <code>FG_PCT</code>, <code>AST</code> ou <code>TOV</code>), permitindo decisões táticas transparentes.
+        </p>
+        <p>
+          <strong>Regra de vazamento determinístico:</strong> o box score tem identidades exatas (<code>PTS = 2·FGM + FG3M + FTM</code>, <code>FGM = FG_PCT · FGA</code>, <code>FG3M = FG3_PCT · FG3A</code>, <code>FTM = FT_PCT · FTA</code>, <code>REB = OREB + DREB</code>). Se o alvo é um total aditivo (<code>PTS</code>, <code>REB</code>), removemos todas as parcelas da soma. Depois, enquanto alguma variável removida (inclusive o alvo) ainda puder ser reconstruída exatamente a partir das restantes, removemos o membro de maior prioridade da identidade usada (totais agregados → percentuais → convertidos), preservando o volume de tentativas. Sem isso, para <code>PTS</code> o par <code>FG_PCT · FGA</code> recompõe <code>FGM</code> e o modelo atinge R² ≈ 1 — a técnica “descobriria” apenas a fórmula do alvo; com a regra, o R² do LASSO para PTS dos Bulls cai para ≈ 0,76.
+        </p>
+        <p>
+          <strong>Validação fora da amostra:</strong> o R² do Random Forest é reportado como out-of-bag e a <em>Permutation Importance</em> é medida em folds de teste (K-fold), evitando confundir importância com memorização (<em>overfitting</em>). Os p-values são exibidos em notação científica porque variam de dezenas de ordens de grandeza.
         </p>
         <p>
           <strong>Limitações encontradas:</strong> (1) As variáveis no arquivo representam estatísticas da mesma partida (contemporâneas ao alvo); para uso em previsão real <em>pré-jogo</em>, é obrigatório aplicar deslocamento temporal (<em>lag</em> / médias móveis de jogos anteriores) para evitar <em>data leakage</em>; (2) A amostra individual de cada equipe possui {{ fs.n_samples }} jogos na temporada regular disponível, o que exige regularização (como o LASSO com validação cruzada) para evitar <em>overfitting</em> quando muitos preditores correlacionados são incluídos simultaneamente.

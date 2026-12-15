@@ -2,8 +2,7 @@ import numpy as np
 from sklearn.linear_model import LassoCV
 from sklearn.preprocessing import StandardScaler
 
-from analytics.feature_selection.common import rank_rows_dataframe
-from analytics.schema import SCHEMA
+from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "lasso",
@@ -11,17 +10,24 @@ METHOD_INFO = {
     "criterion": "|β_LASSO| padronizado (penalização L1 com seleção automática)",
     "direction": "Maior |β| -> maior prioridade; β = 0 é descartada",
     "formula": "min_β [ (1/2n) ||y − Xβ||₂² + α ||β||₁ ]",
+    "criterion_short": "|β|",
+    "ascending": False,
+    "bands": [
+        ("β > 0", "Selecionada: efeito positivo sobre o alvo (padronizado)"),
+        ("β = 0", "Zerada pela penalização L1 (descartada)"),
+        ("β < 0", "Selecionada: efeito negativo sobre o alvo (padronizado)"),
+    ],
 }
 
 
-def evaluate(X, y, random_state=42):
+def evaluate(X, y, random_state=42, max_folds=5, n_alphas=100):
     """Módulo independente: regressão LASSO com padronização Z-score e validação cruzada para alpha."""
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X.to_numpy(dtype=float))
     y_vec = y.to_numpy(dtype=float)
 
-    n_folds = min(5, max(2, len(y_vec) // 10))
-    model = LassoCV(cv=n_folds, random_state=random_state, max_iter=5000)
+    n_folds = min(max_folds, max(2, len(y_vec) // 10))
+    model = LassoCV(cv=n_folds, alphas=n_alphas, random_state=random_state, max_iter=50000)
     model.fit(X_scaled, y_vec)
 
     coefs = model.coef_
@@ -33,13 +39,14 @@ def evaluate(X, y, random_state=42):
         beta_val = float(coefs[idx])
         is_zero = abs(beta_val) <= 1e-8
         rows.append({
-            "codigo": col,
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Unidade": SCHEMA[col]["unit"],
+            **feature_meta(col),
             "Coeficiente β (LASSO)": 0.0 if is_zero else beta_val,
             "|β| (critério)": 0.0 if is_zero else float(abs(beta_val)),
-            "Status L1": "Zerada (descartada)" if is_zero else "Selecionada (β ≠ 0)",
+            "Classificação": (
+                "Zerada pela L1 (descartada)" if is_zero
+                else "Selecionada (efeito positivo)" if beta_val > 0
+                else "Selecionada (efeito negativo)"
+            ),
         })
 
     table = rank_rows_dataframe(rows, sort_col="|β| (critério)", ascending=False)

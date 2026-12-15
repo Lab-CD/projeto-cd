@@ -4,14 +4,21 @@ from analytics.feature_selection import (
     lasso,
     mutual_info,
     pearson,
+    permutation,
     pvalue,
     random_forest,
     spearman,
     vif,
 )
-from analytics.feature_selection.common import prepare_feature_matrix
+from analytics.feature_selection.common import (
+    build_bands_table,
+    build_criteria_table,
+    leakage_exclusions,
+    prepare_feature_matrix,
+)
 from analytics.feature_selection.diagnostics import audit_feature_problems
-from analytics.feature_selection.hybrid import build_hybrid_ranking
+from analytics.feature_selection.hybrid import build_hybrid_ranking, hybrid_eligible
+from analytics.feature_selection.stability import bootstrap_stability
 from analytics.schema import SCHEMA
 from config import TEAMS
 
@@ -23,11 +30,28 @@ TECHNIQUE_MODULES = {
     "mutual_info": mutual_info,
     "random_forest": random_forest,
     "lasso": lasso,
+    "permutation": permutation,
 }
 
 TECHNIQUE_LABELS = {key: mod.METHOD_INFO["name"] for key, mod in TECHNIQUE_MODULES.items()}
+HYBRID_TECHNIQUES = {key: TECHNIQUE_LABELS[key] for key in hybrid_eligible(TECHNIQUE_MODULES)}
 DEFAULT_HYBRID_METHODS = ("pearson", "random_forest", "lasso", "spearman")
 TOP_N_OPTIONS = (3, 5, 10)
+
+
+def compute_method_results(dataframe, target, exclude_deterministic=True, methods=None):
+    """Executa os módulos independentes (todos, ou apenas `methods`) sobre um recorte."""
+    X, y, candidate_features = prepare_feature_matrix(
+        dataframe, target, exclude_deterministic=exclude_deterministic
+    )
+    keys = methods or TECHNIQUE_MODULES
+    method_results = {}
+    for key in keys:
+        result = TECHNIQUE_MODULES[key].evaluate(X, y)
+        result["criteria_table"] = build_criteria_table(result)
+        result["bands_table"] = build_bands_table(result)
+        method_results[key] = result
+    return X, y, candidate_features, method_results
 
 
 def run_feature_selection(
@@ -35,17 +59,15 @@ def run_feature_selection(
     target="pontos",
     selected_hybrid_methods=DEFAULT_HYBRID_METHODS,
     exclude_deterministic=True,
+    precomputed=None,
 ):
-    """Executa todos os 7 módulos independentes + Ranking Híbrido + Auditoria de Problemas."""
-    X, y, candidate_features = prepare_feature_matrix(
-        dataframe, target, exclude_deterministic=exclude_deterministic
-    )
-
-    method_results = {}
-    for key, module in TECHNIQUE_MODULES.items():
-        method_results[key] = module.evaluate(X, y)
+    """Executa os 8 módulos independentes + Ranking Híbrido + Auditoria de Problemas."""
+    if precomputed is None:
+        precomputed = compute_method_results(dataframe, target, exclude_deterministic)
+    X, y, candidate_features, method_results = precomputed
 
     hybrid_table = build_hybrid_ranking(method_results, selected_hybrid_methods)
+    used_hybrid = [m for m in selected_hybrid_methods if m in HYBRID_TECHNIQUES] or list(HYBRID_TECHNIQUES)
     diagnostics = audit_feature_problems(
         dataframe,
         X,
@@ -63,9 +85,22 @@ def run_feature_selection(
         "n_candidates": len(candidate_features),
         "methods": method_results,
         "hybrid_table": hybrid_table,
-        "selected_hybrid_methods": list(selected_hybrid_methods),
+        "selected_hybrid_methods": used_hybrid,
         "diagnostics": diagnostics,
+        "X": X,
+        "y": y,
     }
+
+
+def run_stability(fs_result, top_n=5, n_boot=20):
+    return bootstrap_stability(
+        fs_result["X"],
+        fs_result["y"],
+        TECHNIQUE_MODULES,
+        fs_result["selected_hybrid_methods"],
+        top_n=top_n,
+        n_boot=n_boot,
+    )
 
 
 def compare_teams_for_target(
@@ -74,20 +109,23 @@ def compare_teams_for_target(
     selected_hybrid_methods=DEFAULT_HYBRID_METHODS,
     exclude_deterministic=True,
     top_n=5,
+    team_results=None,
 ):
     """Compara as variáveis selecionadas entre Chicago Bulls e Minnesota Timberwolves para o mesmo alvo."""
     team_outputs = {}
     comparison_rows = []
 
-    for team_id, team_meta in TEAMS.items():
+    for team_id in TEAMS:
+        if team_results and team_id in team_results:
+            team_outputs[team_id] = team_results[team_id]
+            continue
         team_df = dataframe.loc[dataframe["time_id"] == team_id]
-        res = run_feature_selection(
+        team_outputs[team_id] = run_feature_selection(
             team_df,
             target=target,
             selected_hybrid_methods=selected_hybrid_methods,
             exclude_deterministic=exclude_deterministic,
         )
-        team_outputs[team_id] = res
 
     bulls_id, wolves_id = list(TEAMS.keys())
     bulls_top = team_outputs[bulls_id]["hybrid_table"].head(top_n)
@@ -118,3 +156,17 @@ def compare_teams_for_target(
         "only_wolves": only_wolves,
         "differs": bulls_vars != wolves_vars,
     }
+
+
+__all__ = [
+    "DEFAULT_HYBRID_METHODS",
+    "HYBRID_TECHNIQUES",
+    "TECHNIQUE_LABELS",
+    "TECHNIQUE_MODULES",
+    "TOP_N_OPTIONS",
+    "compare_teams_for_target",
+    "compute_method_results",
+    "leakage_exclusions",
+    "run_feature_selection",
+    "run_stability",
+]

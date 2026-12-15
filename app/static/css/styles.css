@@ -2717,3 +2717,108 @@ summary {
   }
 }
 
+
+/* Projeto 3 · seletor de técnicas do Ranking Híbrido */
+
+.hybrid-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 16px 0 22px;
+  padding: 16px 20px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.hybrid-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.hybrid-options legend {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: .65rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hybrid-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: .78rem;
+  line-height: 1.3;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+
+.hybrid-option:hover {
+  border-color: var(--green);
+}
+
+.hybrid-option input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: inherit;
+}
+
+.hybrid-option:has(input:checked) {
+  border-color: var(--green);
+  background: #e8f3ec;
+  font-weight: 600;
+}
+
+.hybrid-option:has(input:focus-visible) {
+  outline: 3px solid #c59432;
+  outline-offset: 2px;
+}
+
+.hybrid-option.is-disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  border-style: dashed;
+  background: white;
+}
+
+.hybrid-option.is-disabled:hover {
+  border-color: var(--line);
+}
+
+@media (max-width: 640px) {
+  .hybrid-picker {
+    padding: 14px;
+  }
+
+  .hybrid-option {
+    width: 100%;
+  }
+
+  .hybrid-picker .button {
+    width: 100%;
+  }
+}
+
+@media print {
+  .hybrid-picker {
+    display: none !important;
+  }
+}

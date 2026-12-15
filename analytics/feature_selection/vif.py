@@ -1,7 +1,6 @@
 import numpy as np
 
-from analytics.feature_selection.common import rank_rows_dataframe
-from analytics.schema import SCHEMA
+from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "vif",
@@ -9,6 +8,13 @@ METHOD_INFO = {
     "criterion": "Menor VIF = 1 / (1 − R²ⱼ) (menor multicolinearidade)",
     "direction": "Menor VIF -> menor redundância (Top 1 mais independente)",
     "formula": "VIFⱼ = 1 / (1 − R²ⱼ)",
+    "criterion_short": "VIF",
+    "ascending": True,
+    "bands": [
+        ("VIF < 5", "Baixa multicolinearidade: variável traz informação própria"),
+        ("5 ≤ VIF < 10", "Multicolinearidade moderada: exige atenção"),
+        ("VIF ≥ 10", "Multicolinearidade severa: redundante com as demais X"),
+    ],
 }
 
 
@@ -45,13 +51,10 @@ def evaluate(X, y=None):
             vif_val = 1.0 / max(1.0 - r2_val, 1e-6)
 
         rows.append({
-            "codigo": col,
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Unidade": SCHEMA[col]["unit"],
+            **feature_meta(col),
             "R² com demais X": float(r2_val) if np.isfinite(r2_val) else np.nan,
             "VIF (critério)": float(vif_val) if np.isfinite(vif_val) else np.nan,
-            "Diagnóstico": _classify_vif(vif_val),
+            "Classificação": _classify_vif(vif_val),
         })
 
     table = rank_rows_dataframe(rows, sort_col="VIF (critério)", ascending=True)
