@@ -56,154 +56,126 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
     min_scale = min(v for v in scales.values() if v > 0) if scales else 1.0
     scale_ratio = max_scale / min_scale if min_scale > 0 else np.inf
 
-    det_names = ", ".join(SCHEMA[c]["original"] for c in sorted(excluded_det)) or "Nenhuma"
-    det_treatment = (
-        f"Excluídas automaticamente antes da seleção definitiva ({det_names})."
-        if (exclude_deterministic and excluded_det)
-        else (
-            f"Mantidas no modo exploratório para demonstrar o colapso de VIF/R² ({det_names})."
-            if excluded_det
-            else "Não há identidade aritmética exata com este alvo."
-        )
-    )
+    det_names = ", ".join(SCHEMA[c]["original"] for c in sorted(excluded_det)) or "nenhuma"
+    redundant_names = ", ".join(SCHEMA[c]["original"] for c in sorted(redundancy_reasons))
+    n_samples, n_features = X.shape
+    if not excluded_det:
+        leakage_treatment = "Nenhuma variável recompõe este alvo por identidade exata."
+    elif exclude_deterministic:
+        leakage_treatment = f"Removidas antes da seleção: {det_names}."
+    else:
+        leakage_treatment = f"Mantidas no modo exploratório: {det_names} (VIF e R² ficam inflados)."
 
     checklist = [
         {
-            "Problema / Risco": "1. Multicolinearidade",
-            "Diagnóstico na base": (
-                f"VIF ≥ 10 em: {', '.join(severe_vif) or 'nenhuma'}; "
-                f"5 ≤ VIF < 10 em: {', '.join(moderate_vif) or 'nenhuma'}."
+            "Risco": "1. Multicolinearidade",
+            "O que encontramos": (
+                f"VIF ≥ 10: {', '.join(severe_vif) or 'nenhuma'}. "
+                f"VIF entre 5 e 10: {', '.join(moderate_vif) or 'nenhuma'}."
             ),
-            "Tratamento aplicado": "Auditada pelo módulo VIF; penalizada/zerada via LASSO L1 e filtragem de identidades exatas.",
+            "Como tratamos": "Alerta de VIF no ranking híbrido; o LASSO penaliza coeficientes redundantes.",
         },
         {
-            "Problema / Risco": "2. Redundância de Variáveis",
-            "Diagnóstico na base": (
-                "Identidades exatas do box score: "
-                + "; ".join(identity["formula"] for identity in EXACT_IDENTITIES)
-                + f". Para o alvo {target_orig}, variáveis que o reconstroem (direta ou indiretamente): {det_names}."
-            ),
-            "Tratamento aplicado": det_treatment + (
-                " Redundância exata entre candidatas: "
-                + ", ".join(SCHEMA[c]["original"] for c in sorted(redundancy_reasons))
-                + " removida(s), mantendo as parcelas (nenhuma informação perdida)."
-                if redundancy_reasons else ""
+            "Risco": "2. Redundância de variáveis",
+            "O que encontramos": "O box score tem somas e razões exatas (ex.: REB = OREB + DREB; FGM = FG_PCT · FGA).",
+            "Como tratamos": (
+                f"Total redundante removido: {redundant_names}; as parcelas continuam."
+                if redundancy_reasons else "Nenhum total redundante entre as candidatas deste alvo."
             ),
         },
         {
-            "Problema / Risco": "3. Data Leakage (Vazamento de Dados)",
-            "Diagnóstico na base": (
-                "IDs, WL (vitória/derrota) e acumulados (W, L, W_PCT) carregam o resultado final ou "
-                "informação futura. Vazamento determinístico: variáveis que recompõem o alvo por identidade "
-                "exata, inclusive por caminhos indiretos (ex.: FG_PCT · FGA = FGM, componente de PTS). "
-                "Além disso, estatísticas do próprio jogo são contemporâneas ao alvo."
+            "Risco": "3. Vazamento de dados",
+            "O que encontramos": (
+                f"Variáveis que recompõem {target_orig}: {det_names}. "
+                "WL, W, L e W_PCT carregam o resultado do jogo."
             ),
-            "Tratamento aplicado": (
-                "W, L, W_PCT e WL foram excluídos das candidatas. "
-                + (f"Removidas por reconstruírem o alvo: {det_names}. " if (exclude_deterministic and excluded_det) else "")
-                + "Em modelos preditivos pré-jogo, as variáveis selecionadas devem usar médias móveis/defasadas (t-1)."
-            ),
+            "Como tratamos": leakage_treatment + " WL, W, L e W_PCT nunca entram como candidatas.",
         },
         {
-            "Problema / Risco": "4. Overfitting",
-            "Diagnóstico na base": (
-                f"Amostra de n = {len(X)} jogos frente a {X.shape[1]} preditores (razão n/p = {len(X)/max(1, X.shape[1]):.1f})."
+            "Risco": "4. Overfitting",
+            "O que encontramos": (
+                f"{n_samples} partidas para {n_features} candidatas "
+                f"(cerca de {n_samples // max(1, n_features)} partidas por candidata)."
             ),
-            "Tratamento aplicado": (
-                "Validação cruzada no LASSO (LassoCV), R² out-of-bag no Random Forest, Permutation Importance "
-                "medida em folds de teste, profundidade limitada nas árvores e seleção Top K."
-            ),
+            "Como tratamos": "Validação cruzada no LASSO, R² out-of-bag no Random Forest e permutação em dados de teste.",
         },
         {
-            "Problema / Risco": "5. Variáveis Irrelevantes",
-            "Diagnóstico na base": "Team_ID, Game_ID, GAME_DATE, MATCHUP e TEAM_NAME são identificadores/texto.",
-            "Tratamento aplicado": "Removidas do conjunto candidato; mantidas apenas para recorte e auditoria.",
+            "Risco": "5. Variáveis irrelevantes",
+            "O que encontramos": "IDs, data, confronto e nome do time não medem desempenho.",
+            "Como tratamos": "Ficam fora das candidatas; servem só para filtrar e auditar.",
         },
         {
-            "Problema / Risco": "6. Variáveis com Baixa Variabilidade",
-            "Diagnóstico na base": (
-                f"Baixo CV (< 5%) detectado em: {', '.join(low_var_cols) or 'nenhuma'} "
-                "(ex.: MIN quase constante em 240 min fora prorrogações)."
-            ),
-            "Tratamento aplicado": "Monitoradas pelo critério de variância e ranqueadas com baixo poder explicativo pelos métodos.",
+            "Risco": "6. Baixa variabilidade",
+            "O que encontramos": f"CV abaixo de 5%: {', '.join(low_var_cols) or 'nenhuma'}.",
+            "Como tratamos": "Mantidas com alerta; os métodos tendem a deixá-las no fim do ranking.",
         },
         {
-            "Problema / Risco": "7. Outliers",
-            "Diagnóstico na base": (
-                f"Outliers IQR presentes em: {', '.join(outlier_cols[:6])}{'...' if len(outlier_cols) > 6 else ''}."
+            "Risco": "7. Outliers",
+            "O que encontramos": (
+                "Valores além de 1,5 × IQR (quantidade): "
+                f"{', '.join(outlier_cols[:6]) or 'nenhum'}{'…' if len(outlier_cols) > 6 else ''}."
             ),
-            "Tratamento aplicado": "Mantidos na base válida e mitigados com Spearman (postos), Random Forest e Mutual Information.",
+            "Como tratamos": "Mantidos; Spearman, informação mútua e Random Forest são robustos a eles.",
         },
         {
-            "Problema / Risco": "8. Dados Ausentes",
-            "Diagnóstico na base": f"{missing_cells} células ausentes nas variáveis de medição deste recorte.",
-            "Tratamento aplicado": "Remoção listwise apenas das linhas com NaN na matriz (X, y) sem imputação artificial.",
+            "Risco": "8. Dados ausentes",
+            "O que encontramos": f"{missing_cells} células ausentes nas estatísticas deste recorte.",
+            "Como tratamos": "Exclusão apenas das linhas incompletas, sem imputação.",
         },
         {
-            "Problema / Risco": "9. Distribuições Assimétricas",
-            "Diagnóstico na base": (
-                f"Assimetria forte (|G1| ≥ 1) em: {', '.join(skewed_cols) or 'nenhuma'}."
-            ),
-            "Tratamento aplicado": "Combinação de Pearson (linear) com Spearman e Mutual Information (não paramétricos).",
+            "Risco": "9. Distribuições assimétricas",
+            "O que encontramos": f"|G1| ≥ 1 em: {', '.join(skewed_cols) or 'nenhuma'}.",
+            "Como tratamos": "Pearson é comparado com Spearman e informação mútua, que não supõem normalidade.",
         },
         {
-            "Problema / Risco": "10. Instabilidade das Variáveis",
-            "Diagnóstico na base": (
-                "O ranking pode mudar quando a amostra de jogos muda (n pequeno, preditores correlacionados) "
-                "ou entre equipes distintas (Bulls vs. Wolves)."
-            ),
-            "Tratamento aplicado": (
-                "Medida por bootstrap: o Ranking Híbrido é recalculado em reamostras dos jogos e cada variável "
-                "recebe a frequência com que fica no Top N (aba Problemas, seção Estabilidade). Comparação "
-                "explícita entre times e semente fixa para reprodutibilidade."
-            ),
+            "Risco": "10. Instabilidade",
+            "O que encontramos": "Com poucas partidas, o ranking pode mudar ao trocar a amostra ou a equipe.",
+            "Como tratamos": "Bootstrap do ranking híbrido e comparação entre as duas equipes.",
         },
         {
-            "Problema / Risco": "11. Variáveis com Escalas Diferentes",
-            "Diagnóstico na base": (
-                f"Razão entre maior e menor desvio padrão = {scale_ratio:.1f}x "
-                "(ex.: PTS/MIN vs. FG_PCT em [0, 1])."
-            ),
-            "Tratamento aplicado": "Padronização Z-score (StandardScaler) obrigatória antes da regressão LASSO e do teste t.",
+            "Risco": "11. Escalas diferentes",
+            "O que encontramos": f"O maior desvio padrão é {scale_ratio:.0f} vezes o menor (ex.: PTS × FG_PCT).",
+            "Como tratamos": "Padronização Z-score antes do LASSO e do teste t.",
         },
         {
-            "Problema / Risco": "12. Viés de Seleção",
-            "Diagnóstico na base": "Escolher apenas uma técnica favorece o viés dela (ex.: só linearidade ou só árvores).",
-            "Tratamento aplicado": (
-                "Ranking Híbrido multi-critério integrando estatística clássica, regularização L1 e modelos não "
-                "lineares. O VIF não vota no ranking (não usa o alvo) e entra como alerta de redundância."
-            ),
+            "Risco": "12. Viés de seleção",
+            "O que encontramos": "Uma única técnica privilegia o seu tipo de relação (linear, monotônica ou por árvores).",
+            "Como tratamos": "Ranking híbrido com técnicas de famílias diferentes; o VIF atua só como alerta.",
         },
     ]
+
+    def name(col):
+        return f"{SCHEMA[col]['label']} ({SCHEMA[col]['original']})"
 
     problematic_vars = []
     for col in sorted(excluded_det):
         problematic_vars.append({
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Motivo": f"Vazamento para o alvo {target_label} ({target_orig}): {leakage_reasons[col]}",
-            "Ação": "Removida antes da seleção" if exclude_deterministic else "Mantida (modo exploratório)",
+            "Variável": name(col),
+            "Problema": "Vazamento",
+            "Por quê": leakage_reasons[col],
+            "Tratamento": "Removida antes da seleção" if exclude_deterministic else "Mantida (modo exploratório)",
         })
     for col, reason in sorted(redundancy_reasons.items()):
         problematic_vars.append({
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Motivo": f"Redundância exata: {reason}",
-            "Ação": "Removida antes da seleção",
+            "Variável": name(col),
+            "Problema": "Redundância",
+            "Por quê": reason,
+            "Tratamento": "Removida; as parcelas continuam",
         })
     for col_sigla in severe_vif:
+        col = code_by_sigla.get(col_sigla)
         problematic_vars.append({
-            "Variável": SCHEMA[code_by_sigla[col_sigla]]["label"] if col_sigla in code_by_sigla else col_sigla,
-            "Sigla": col_sigla,
-            "Motivo": "Multicolinearidade severa (VIF ≥ 10) com outras variáveis independentes.",
-            "Ação": "Sinalizada como alerta no Ranking Híbrido e penalizada pelo LASSO L1",
+            "Variável": name(col) if col else col_sigla,
+            "Problema": "Multicolinearidade",
+            "Por quê": "VIF ≥ 10: é quase toda explicada pelas outras candidatas.",
+            "Tratamento": "Mantida com alerta no ranking híbrido",
         })
     for col in low_var_codes:
         problematic_vars.append({
-            "Variável": SCHEMA[col]["label"],
-            "Sigla": SCHEMA[col]["original"],
-            "Motivo": "Baixíssima variabilidade relativa (CV < 5%, concentrada em valor único).",
-            "Ação": "Mantida com alerta de baixa informatividade",
+            "Variável": name(col),
+            "Problema": "Baixa variabilidade",
+            "Por quê": "CV abaixo de 5%: quase não muda entre as partidas.",
+            "Tratamento": "Mantida com alerta",
         })
 
     return {
@@ -212,4 +184,5 @@ def audit_feature_problems(dataframe, X, y, target, vif_result, exclude_determin
         "excluded_deterministic": [SCHEMA[c]["original"] for c in sorted(excluded_det)],
         "excluded_redundant": [SCHEMA[c]["original"] for c in sorted(redundancy_reasons)],
         "severe_vif_count": len(severe_vif),
+        "low_variability": low_var_cols,
     }

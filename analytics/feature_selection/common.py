@@ -81,7 +81,7 @@ def leakage_exclusions(target):
         if identity.get("additive_total") == target:
             for member in identity["members"]:
                 if member != target and member not in reasons:
-                    reasons[member] = f"Parcela direta do alvo na soma {identity['formula']}."
+                    reasons[member] = f"É parcela do alvo: {identity['formula']}."
 
     removed = {target, *reasons}
     while True:
@@ -97,10 +97,7 @@ def leakage_exclusions(target):
         if not removable:
             break
         drop = min(removable, key=_removal_priority)
-        reasons[drop] = (
-            f"Reconstrução indireta: com ela, {SCHEMA[leaked_col]['original']} seria recuperada "
-            f"exatamente por {identity['formula']}."
-        )
+        reasons[drop] = f"Recompõe {SCHEMA[leaked_col]['original']} exatamente: {identity['formula']}."
         removed.add(drop)
     return reasons
 
@@ -120,9 +117,7 @@ def redundancy_exclusions(candidates):
     for identity in EXACT_IDENTITIES:
         total = identity.get("additive_total")
         if total and set(identity["members"]) <= candidate_set:
-            reasons[total] = (
-                f"Combinação linear exata das parcelas ({identity['formula']}), que permanecem como candidatas."
-            )
+            reasons[total] = f"É a soma exata das parcelas ({identity['formula']}), que continuam como candidatas."
     return reasons
 
 
@@ -174,49 +169,3 @@ def rank_rows_dataframe(rows, sort_col, ascending=False):
     ).reset_index(drop=True)
     df.insert(0, "Rank", np.arange(1, len(df) + 1))
     return df
-
-
-def format_score(value, scientific=False):
-    if value is None or not np.isfinite(value):
-        return "—"
-    if scientific:
-        mantissa, exponent = f"{value:.2e}".split("e")
-        return f"{mantissa.replace('.', ',')} × 10^{int(exponent)}"
-    return f"{value:.4f}".replace(".", ",")
-
-
-CUT_POSITIONS = (1, 3, 5, 10)
-
-
-def build_criteria_table(result):
-    """Tabela de critérios: valor que a técnica exige para uma variável ocupar Top 1, Top 3, Top 5, Top 10."""
-    table = result["table"]
-    score_col = result["score_col"]
-    ascending = result["ascending"]
-    scientific = result.get("scientific", False)
-    operator = "≤" if ascending else "≥"
-    class_col = "Classificação" if "Classificação" in table.columns else None
-
-    rows = []
-    for position in CUT_POSITIONS:
-        if position > len(table):
-            continue
-        row = table.iloc[position - 1]
-        value = float(row[score_col])
-        label = "Top 1 (líder)" if position == 1 else f"Top {position} (limite de entrada)"
-        rows.append({
-            "Posição": label,
-            "Variável na posição": f"{row['Variável']} ({row['Sigla']})",
-            "Valor do critério": format_score(value, scientific),
-            "Regra para entrar": (
-                f"{result['criterion_short']} {operator} {format_score(value, scientific)}"
-                if position > 1
-                else f"Melhor {result['criterion_short']} entre as {len(table)} candidatas"
-            ),
-            "Faixa de interpretação": row[class_col] if class_col else "—",
-        })
-    return pd.DataFrame(rows)
-
-
-def build_bands_table(result):
-    return pd.DataFrame(result["bands"], columns=["Faixa do critério", "Interpretação"])

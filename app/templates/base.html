@@ -46,6 +46,9 @@
       'top_n': top_n,
       'vazamento': leakage_mode,
     } %}
+    {% if not hybrid_is_default %}
+      {% set _ = filter_query.update({'hibrido': hybrid_methods}) %}
+    {% endif %}
 
     <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
 
@@ -145,7 +148,7 @@
           </ol>
         </header>
 
-        {% if page in ['overview', 'quality', 'descriptive', 'comparison', 'clustering_part1', 'clustering_part2', 'clustering_part3', 'feature_selection', 'full_report'] %}
+        {% if page not in ['dictionary', 'preparation', 'project2'] %}
           {% include 'components/filters.html' %}
         {% endif %}
 

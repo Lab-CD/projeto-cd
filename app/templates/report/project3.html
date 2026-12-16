@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block heading %}Projeto 3 · Seleção de variáveis{% endblock %}
+{% block description %}Quais estatísticas do jogo ajudam a prever a variável alvo de cada equipe? Escolha a equipe e o alvo nos filtros.{% endblock %}
+{% block content %}
+  <section class="metrics-grid" aria-label="Resumo da seleção">
+    <article class="metric">
+      <span class="metric-label">VARIÁVEL ALVO (Y)</span>
+      <strong>{{ target_info.sigla }}</strong>
+      <span>{{ target_info.label }} · {{ target_info.unit }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">CANDIDATAS (X)</span>
+      <strong>{{ candidates|length }}</strong>
+      <span>estatísticas numéricas do jogo</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">PARTIDAS ANALISADAS</span>
+      <strong>{{ n_samples }}</strong>
+      <span>{{ scope_label }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">{{ 'MANTIDAS COM ALERTA' if kept_leakage else 'REMOVIDAS ANTES' }}</span>
+      <strong>{{ removed|length }}</strong>
+      <span>vazamento ou redundância</span>
+    </article>
+  </section>
+
+  <section class="panel prose">
+    <div class="panel-heading">
+      <h2>Alvo e variáveis independentes</h2>
+      <span class="chip">{{ scope_label }}</span>
+    </div>
+    <p>Estas são as variáveis que as técnicas vão avaliar para prever <strong>{{ target_info.label|lower }}</strong>. Elas mudam conforme o alvo e a equipe escolhidos.</p>
+    <div class="target-map">
+      <div class="target-card">
+        <span>Variável dependente (Y)</span>
+        <strong>{{ target_info.sigla }}</strong>
+        <small>{{ target_info.label }}</small>
+      </div>
+      <div>
+        <div class="variable-group">
+          <h3>Variáveis independentes (X) · {{ candidates|length }}</h3>
+          <ul class="variable-chips">
+            {% for item in candidates %}
+              <li class="variable-chip" title="{{ item.name }}"><strong>{{ item.sigla }}</strong>{{ item.name.split(' (')[0] }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% if removed %}
+          <div class="variable-group">
+            <h3>{{ 'Mantidas apesar do vazamento (modo exploratório)' if kept_leakage else 'Fora da seleção' }} · {{ removed|length }}</h3>
+            <ul class="variable-chips">
+              {% for item in removed %}
+                <li class="variable-chip is-removed" title="{{ item.reason }}"><strong>{{ item.sigla }}</strong>{{ item.kind }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if removed %}
+    <section class="panel prose">
+      <h2>Por que algumas variáveis ficaram de fora?</h2>
+      <p>O box score tem contas exatas, como <code>PTS = 2·FGM + FG3M + FTM</code>. Se uma variável recompõe o alvo, a técnica descobre a fórmula, não um padrão de jogo. Por isso ela sai antes da seleção{% if kept_leakage %} (neste modo exploratório, elas foram mantidas para mostrar o efeito){% endif %}.</p>
+      <ul class="removed-list">
+        {% for item in removed %}
+          <li><strong>{{ item.name }}</strong><span>{{ item.kind }}: {{ item.reason }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="roadmap" aria-labelledby="project3-steps">
+    <h2 id="project3-steps">Como a seleção é feita</h2>
+    <p class="roadmap-intro">Oito técnicas, cada uma em um módulo independente, ordenam as candidatas; o VIF mede redundância. Depois, o ranking híbrido mostra quais variáveis aparecem bem em várias técnicas.</p>
+    <ol class="roadmap-steps">
+      <li>
+        <a href="{{ url_for('report.feature_selection', **filter_query) }}">
+          <span class="roadmap-number">2</span>
+          <strong>Técnicas de seleção</strong>
+          <span>Top 3, Top 5 e Top 10 de cada técnica, com a tabela de critérios.</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('report.hybrid_ranking', **filter_query) }}">
+          <span class="roadmap-number">3</span>
+          <strong>Ranking híbrido</strong>
+          <span>Escolha as técnicas, veja as variáveis consistentes e compare as equipes.</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('report.feature_problems', **filter_query) }}">
+          <span class="roadmap-number">4</span>
+          <strong>Problemas e estabilidade</strong>
+          <span>Variáveis problemáticas, multicolinearidade e os 12 riscos verificados.</span>
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('report.feature_report', **filter_query) }}">
+          <span class="roadmap-number">5</span>
+          <strong>Relatório técnico</strong>
+          <span>Seleção final, critérios matemáticos e limitações.</span>
+        </a>
+      </li>
+    </ol>
+  </section>
+
+  <section class="panel prose">
+    <h2>Famílias de métodos</h2>
+    <div class="note-grid five">
+      {% for family in families %}
+        <article class="note-card">
+          <h3>{{ family.name }}</h3>
+          <p>{{ family.description }}</p>
+          {% if family.techniques %}<p><strong>{{ family.techniques|join(' · ') }}</strong></p>{% else %}<p><strong>Ranking híbrido</strong></p>{% endif %}
+        </article>
+      {% endfor %}
+    </div>
+    <p>A escolha não é aleatória: cada técnica usa um critério explícito, e a mesma pergunta pode ter respostas diferentes para Chicago e Minnesota.</p>
+  </section>
+{% endblock %}

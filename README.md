@@ -42,7 +42,11 @@ Use os filtros de equipe, variável, método ou medida e clique em **Atualizar a
 | `/clustering` | **Projeto 2 (Parte 1):** K-Means ($K = 2, 3, 4$), 6 perfis de clusters, 7 gráficos obrigatórios, Silhouette Score e teoria |
 | `/algoritmos` | **Projeto 2 (Parte 2):** Hierarchical, DBSCAN, GMM, Spectral e K-Means comparados + teoria matemática dos 5 algoritmos |
 | `/liga` | **Projeto 2 (Parte 3):** Clustering das 30 equipes por médias na temporada ou dos 2.238 registros time-partida + respostas às 6 questões norteadoras |
-| `/selecao-variaveis` | **Projeto 3:** Seleção de variáveis (Pearson, Spearman, p-value, VIF, Mutual Info, Random Forest, LASSO, Permutation Importance), tabelas de critérios, Ranking Híbrido, estabilidade bootstrap e controle de vazamento |
+| `/projeto-3` | **Projeto 3:** alvo (Y), variáveis candidatas (X) e variáveis removidas por vazamento ou redundância |
+| `/selecao-variaveis` | **Projeto 3:** cada técnica (Pearson, Spearman, p-value, VIF, Informação mútua, Random Forest, LASSO, Permutação) com tabela de critérios, ranking e Top 3, 5 e 10 |
+| `/ranking-hibrido` | **Projeto 3:** ranking híbrido com as técnicas escolhidas e comparação entre as equipes |
+| `/problemas-variaveis` | **Projeto 3:** variáveis problemáticas, VIF, estabilidade bootstrap e os 12 riscos |
+| `/relatorio-tecnico` | **Projeto 3:** seleção final, critérios matemáticos e limitações |
 | `/relatorio` | Análise completa, interpretação, métodos e conclusões |
 
 A página **Relatório completo** reúne as explicações e a interpretação dos resultados. Os caminhos antigos `/sintese` e `/metodologia` redirecionam para suas seções nessa página.
@@ -83,6 +87,8 @@ A fonte original, a data de coleta e a licença do CSV não foram informadas. O 
 | `app/context.py` | Carregamento dos dados e contexto de filtros compartilhados |
 | `app/projects/project1.py` | Apresentação do Projeto 1: análise descritiva e qualidade dos dados |
 | `app/projects/project2.py` | Apresentação das três partes do Projeto 2 |
+| `app/projects/project3.py` | Apresentação das cinco etapas do Projeto 3 |
+| `analytics/feature_selection/` | Um módulo independente por técnica, ranking híbrido, estabilidade e diagnósticos |
 | `app/routes.py` | Rotas, validação de filtros e catálogo de projetos (`PROJECTS`) |
 | `app/templates/components/` | Componentes de navegação e filtros |
 | `app/templates/report/partials/clustering_*.html` | Painel, gráficos, comparação, metodologia, questões e teoria compartilhados |

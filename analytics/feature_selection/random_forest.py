@@ -4,6 +4,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "random_forest",
+    "short": "Random Forest",
     "name": "Random Forest Feature Importance",
     "criterion": "Importância MDI (redução média de variância nas árvores)",
     "direction": "Maior Importância -> maior prioridade (Top 1)",

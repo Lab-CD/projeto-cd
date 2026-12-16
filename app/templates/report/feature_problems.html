@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block heading %}Problemas e estabilidade{% endblock %}
+{% block description %}Quais variáveis foram consideradas problemáticas, por quê, e como isso foi tratado antes da seleção final.{% endblock %}
+{% block content %}
+  <section class="metrics-grid" aria-label="Resumo dos problemas">
+    <article class="metric">
+      <span class="metric-label">VAZAMENTO</span>
+      <strong>{{ diagnostics.excluded_deterministic|length }}</strong>
+      <span>{{ 'removidas antes da seleção' if leakage_mode == 'sem_vazamento' else 'mantidas no modo exploratório' }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">REDUNDÂNCIA EXATA</span>
+      <strong>{{ diagnostics.excluded_redundant|length }}</strong>
+      <span>totais que são soma das parcelas</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">VIF ≥ 10</span>
+      <strong>{{ diagnostics.severe_vif_count }}</strong>
+      <span>multicolinearidade severa</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">ESTÁVEIS NO TOP {{ stability.top_n }}</span>
+      <strong>{{ stable_siglas|length }}</strong>
+      <span>em ≥ 80% das {{ stability.n_boot }} reamostras</span>
+    </article>
+  </section>
+
+  <section class="panel prose">
+    <div class="panel-heading">
+      <h2>Variáveis problemáticas</h2>
+      <span class="chip">Alvo: {{ target_info.sigla }} · {{ scope_label }}</span>
+    </div>
+    <p>O que foi encontrado em cada variável e o que fizemos antes da seleção definitiva.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Variáveis problemáticas e tratamento">{{ problematic_table }}</div>
+  </section>
+
+  <section class="panel prose">
+    <h2>Multicolinearidade (VIF)</h2>
+    <p>O VIF mostra o quanto cada variável é explicada pelas outras. Acima de 5 pede atenção; acima de 10, a variável é quase uma cópia das demais e distorce regressões.</p>
+    <div class="chart">{{ vif_chart }}</div>
+  </section>
+
+  <section class="panel prose">
+    <h2>Estabilidade da seleção</h2>
+    <p>Refizemos o ranking híbrido em {{ stability.n_boot }} amostras sorteadas (bootstrap) das {{ fs.n_samples }} partidas e contamos quantas vezes cada variável ficou no Top {{ stability.top_n }}.</p>
+    <p>
+      {% if stable_siglas %}Estáveis (≥ 80%): <strong>{{ stable_siglas|join(', ') }}</strong>.{% else %}Nenhuma variável ficou no Top {{ stability.top_n }} em 80% das amostras: a seleção depende das partidas escolhidas.{% endif %}
+      {% if fragile_siglas %}Frágeis no Top {{ top_n }} atual (&lt; 50%): <strong>{{ fragile_siglas|join(', ') }}</strong>.{% endif %}
+    </p>
+    <div class="chart">{{ stability_chart }}</div>
+    <details>
+      <summary>Tabela de estabilidade</summary>
+      <div class="table-scroll details-body" tabindex="0" role="region" aria-label="Estabilidade das variáveis">{{ stability_table }}</div>
+    </details>
+  </section>
+
+  <section class="panel prose">
+    <h2>Os 12 riscos verificados</h2>
+    <p>Checklist do enunciado aplicado ao alvo e à equipe escolhidos.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Checklist dos 12 riscos">{{ checklist_table }}</div>
+  </section>
+{% endblock %}

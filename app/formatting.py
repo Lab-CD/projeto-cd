@@ -12,6 +12,7 @@ SHORT_TEXT_LENGTH = 22
 WIDE_TEXT_LENGTH = 44
 LONG_TEXT_LENGTH = 90
 BRAZILIAN_SEPARATORS = str.maketrans({",": ".", ".": ","})
+SUPERSCRIPTS = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 CHART_CONFIG = {
     "responsive": True,
@@ -57,16 +58,17 @@ def fmt(value, decimals=2):
 
 
 def fmt_pvalue(value):
-    """p-values em notação científica com 2 casas na mantissa (padrão único para toda coluna de p-value)."""
     if _is_missing(value):
         return EMPTY_VALUE
     value = float(value)
     if not np.isfinite(value):
         return "Indefinido"
     if value == 0:
-        return "< 1,00 × 10^-300"
+        return "< 10⁻³⁰⁰"
+    if value >= 0.001:
+        return _format_decimal(value, 3)
     mantissa, exponent = f"{value:.2e}".split("e")
-    return f"{mantissa.replace('.', ',')} × 10^{int(exponent)}"
+    return f"{mantissa.replace('.', ',')} × 10{str(int(exponent)).translate(SUPERSCRIPTS)}"
 
 
 def _is_number(value):
@@ -100,7 +102,7 @@ def _class_attribute(name):
     return f' class="{name}"' if name else ""
 
 
-def table_html(dataframe, caption=None, group_by=None):
+def table_html(dataframe, caption=None, group_by=None, numeric_columns=()):
     visible_columns = [
         column for column in dataframe.columns
         if not dataframe[column].map(_is_missing).all()
@@ -110,7 +112,10 @@ def table_html(dataframe, caption=None, group_by=None):
         return Markup('<p class="empty-state">Nenhuma ocorrência neste recorte.</p>')
 
     formatted = data.astype(object).apply(lambda column: column.map(fmt))
-    classes = [_column_class(data[column], formatted[column]) for column in data.columns]
+    classes = [
+        "num" if column in numeric_columns else _column_class(data[column], formatted[column])
+        for column in data.columns
+    ]
     group_position = list(data.columns).index(group_by) if group_by in data.columns else None
 
     header = "".join(

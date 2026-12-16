@@ -61,8 +61,7 @@ def build_hybrid_ranking(method_results, selected_methods):
 
         row = feature_meta(col)
         for method_key in valid_selected:
-            short_name = method_results[method_key]["name"].split("(")[0].strip()
-            row[f"Rank {short_name}"] = rank_maps[method_key][col]
+            row[f"Rank {method_results[method_key]['short']}"] = rank_maps[method_key][col]
         row["Rank Médio"] = mean_rank
         row["Score Híbrido (%)"] = borda_score
         if vif_map:

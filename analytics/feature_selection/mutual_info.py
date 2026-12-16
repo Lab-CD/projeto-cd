@@ -5,6 +5,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "mutual_info",
+    "short": "Inf. mútua",
     "name": "Mutual Information (Informação Mútua)",
     "criterion": "I(X; Y) em nats (dependência linear e não linear)",
     "direction": "Maior I(X; Y) -> maior prioridade (Top 1)",

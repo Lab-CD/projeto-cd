@@ -5,6 +5,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "pearson",
+    "short": "Pearson",
     "name": "Correlação de Pearson",
     "criterion": "|r| (magnitude da correlação linear)",
     "direction": "Maior |r| -> maior prioridade (Top 1)",

@@ -6,6 +6,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "lasso",
+    "short": "LASSO",
     "name": "LASSO Regression (Regularização L1)",
     "criterion": "|β_LASSO| padronizado (penalização L1 com seleção automática)",
     "direction": "Maior |β| -> maior prioridade; β = 0 é descartada",
@@ -33,6 +34,9 @@ def evaluate(X, y, random_state=42, max_folds=5, n_alphas=100):
     coefs = model.coef_
     alpha_val = float(model.alpha_)
     r2_val = float(model.score(X_scaled, y_vec))
+    target_variance = float(np.var(y_vec))
+    cv_mse = float(model.mse_path_.mean(axis=1).min())
+    r2_cv = 1.0 - cv_mse / target_variance if target_variance > 0 else np.nan
 
     rows = []
     for idx, col in enumerate(X.columns):
@@ -56,11 +60,12 @@ def evaluate(X, y, random_state=42, max_folds=5, n_alphas=100):
         "score_col": "|β| (critério)",
         "alpha": alpha_val,
         "r2_fit": r2_val,
+        "r2_cv": r2_cv,
         "zeroed_count": zeroed_count,
         "table": table,
         "criteria_notes": (
             f"Ordena pelo módulo do coeficiente padronizado |β| obtido com penalização L1 "
-            f"(α ótimo via CV {n_folds}-fold = {alpha_val:.4f}, R² = {r2_val:.3f}). "
+            f"(α ótimo via CV {n_folds}-fold = {alpha_val:.4f}, R² na validação cruzada = {r2_cv:.3f}). "
             f"A regularização L1 zerou exatamente {zeroed_count} variáveis, controlando overfitting e colinearidade."
         ),
     }

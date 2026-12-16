@@ -4,6 +4,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "vif",
+    "short": "VIF",
     "name": "VIF (Variance Inflation Factor)",
     "criterion": "Menor VIF = 1 / (1 − R²ⱼ) (menor multicolinearidade)",
     "direction": "Menor VIF -> menor redundância (Top 1 mais independente)",
@@ -20,7 +21,7 @@ METHOD_INFO = {
 
 def _classify_vif(vif_val):
     if not np.isfinite(vif_val):
-        return "Multicolinearidade severa (VIF > 10)"
+        return "Indefinido (variável constante)"
     if vif_val >= 10.0:
         return "Multicolinearidade severa (VIF ≥ 10)"
     if vif_val >= 5.0:

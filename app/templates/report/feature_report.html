@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block heading %}Relatório técnico{% endblock %}
+{% block description %}Seleção final, critérios matemáticos de cada técnica e limitações do estudo.{% endblock %}
+{% block content %}
+  <section class="panel prose conclusion-panel">
+    <div class="panel-heading">
+      <h2>Seleção final para prever {{ target_info.label|lower }}</h2>
+      <span class="chip">{{ scope_label }}</span>
+    </div>
+    {% if recommended %}
+      <p>Recomendamos usar estas variáveis independentes:</p>
+      <ul class="decision-list">
+        {% for sigla in recommended %}<li class="variable-chip"><strong>{{ sigla }}</strong></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p><strong>Nenhuma variável do Top {{ top_n }} passou nos dois filtros.</strong> Reduza o corte ou combine outras técnicas.</p>
+    {% endif %}
+    <p>
+      Critério: estar no Top {{ top_n }} do ranking híbrido ({{ used_hybrid_labels|join(', ') }}), aparecer no Top {{ top_n }} em pelo menos metade das {{ stability.n_boot }} reamostras e não ter VIF ≥ 10.
+      {% if to_review %}Revisar antes de usar: <strong>{{ to_review|join(', ') }}</strong>.{% endif %}
+    </p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Seleção final">{{ final_table }}</div>
+  </section>
+
+  <section class="panel prose">
+    <h2>Qualidade de previsão observada</h2>
+    <div class="note-grid">
+      <article class="note-card">
+        <h3>LASSO · R² {{ lasso.r2_cv|fmt }}</h3>
+        <p>Validação cruzada com α = {{ lasso.alpha|fmt(4) }}; {{ lasso.zeroed_count }} variáveis zeradas. No treino, R² = {{ lasso.r2_fit|fmt }}.</p>
+      </article>
+      <article class="note-card">
+        <h3>Random Forest · R² {{ random_forest.r2_oob|fmt }}</h3>
+        <p>Estimado com as partidas fora de cada árvore (out-of-bag). No treino, R² = {{ random_forest.r2_fit|fmt }}.</p>
+      </article>
+      <article class="note-card">
+        <h3>Permutação · R² {{ permutation.r2_cv|fmt }}</h3>
+        <p>Média dos folds de teste do Random Forest usado para medir a queda de R².</p>
+      </article>
+    </div>
+    <p>R² perto de 1 com poucas variáveis indicaria vazamento; valores fora da amostra bem menores que os de treino indicam overfitting.</p>
+  </section>
+
+  <section class="panel prose">
+    <h2>Critérios matemáticos e resultados</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Critérios matemáticos de cada técnica">{{ criteria_summary_table }}</div>
+    <p class="small-copy">Cada técnica está em um módulo próprio em <code>analytics/feature_selection/</code>.</p>
+  </section>
+
+  <section class="panel prose">
+    <h2>Limitações</h2>
+    <ul class="limitations">
+      <li>O recorte tem {{ fs.n_samples }} partidas; com poucos jogos, a ordem das variáveis pode mudar (veja a estabilidade).</li>
+      {% for item in limitations %}<li>{{ item }}</li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel prose">
+    <h2>Seleção de variáveis não é redução de dimensionalidade</h2>
+    <p>O PCA cria componentes que misturam as variáveis originais. A seleção mantém as estatísticas originais, como FGA ou AST, e por isso o resultado continua interpretável no basquete.</p>
+  </section>
+{% endblock %}

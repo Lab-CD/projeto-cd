@@ -11,10 +11,9 @@ from analytics.feature_selection import (
     vif,
 )
 from analytics.feature_selection.common import (
-    build_bands_table,
-    build_criteria_table,
     leakage_exclusions,
     prepare_feature_matrix,
+    redundancy_exclusions,
 )
 from analytics.feature_selection.diagnostics import audit_feature_problems
 from analytics.feature_selection.hybrid import build_hybrid_ranking, hybrid_eligible
@@ -34,8 +33,9 @@ TECHNIQUE_MODULES = {
 }
 
 TECHNIQUE_LABELS = {key: mod.METHOD_INFO["name"] for key, mod in TECHNIQUE_MODULES.items()}
+TECHNIQUE_SHORT_LABELS = {key: mod.METHOD_INFO["short"] for key, mod in TECHNIQUE_MODULES.items()}
 HYBRID_TECHNIQUES = {key: TECHNIQUE_LABELS[key] for key in hybrid_eligible(TECHNIQUE_MODULES)}
-DEFAULT_HYBRID_METHODS = ("pearson", "random_forest", "lasso", "spearman")
+DEFAULT_HYBRID_METHODS = ("pearson", "spearman", "random_forest", "lasso")
 TOP_N_OPTIONS = (3, 5, 10)
 
 
@@ -47,10 +47,7 @@ def compute_method_results(dataframe, target, exclude_deterministic=True, method
     keys = methods or TECHNIQUE_MODULES
     method_results = {}
     for key in keys:
-        result = TECHNIQUE_MODULES[key].evaluate(X, y)
-        result["criteria_table"] = build_criteria_table(result)
-        result["bands_table"] = build_bands_table(result)
-        method_results[key] = result
+        method_results[key] = TECHNIQUE_MODULES[key].evaluate(X, y)
     return X, y, candidate_features, method_results
 
 
@@ -163,10 +160,13 @@ __all__ = [
     "HYBRID_TECHNIQUES",
     "TECHNIQUE_LABELS",
     "TECHNIQUE_MODULES",
+    "TECHNIQUE_SHORT_LABELS",
     "TOP_N_OPTIONS",
     "compare_teams_for_target",
     "compute_method_results",
     "leakage_exclusions",
+    "prepare_feature_matrix",
+    "redundancy_exclusions",
     "run_feature_selection",
     "run_stability",
 ]

@@ -74,7 +74,7 @@
 
   {% if page != 'full_report' %}
     <div class="filter-field">
-      <label for="variable">{{ 'Variável alvo (Target)' if page == 'feature_selection' else 'Variável principal' }}</label>
+      <label for="variable">{{ 'Variável alvo (Y)' if active_project == 'project3' else 'Variável principal' }}</label>
       <select id="variable" name="variavel">
         {% for key in variables %}
           <option
@@ -88,34 +88,56 @@
     <input type="hidden" name="variavel" value="{{ variable }}">
   {% endif %}
 
+  {% set is_project3 = active_project == 'project3' %}
   {% if page == 'feature_selection' %}
     <div class="filter-field">
-      <label for="technique">Técnica principal</label>
+      <label for="technique">Técnica</label>
       <select id="technique" name="tecnica">
         {% for key, label in techniques.items() %}
           <option value="{{ key }}" {{ 'selected' if technique == key else '' }}>{{ label }}</option>
         {% endfor %}
       </select>
     </div>
+  {% else %}
+    <input type="hidden" name="tecnica" value="{{ technique }}">
+  {% endif %}
+  {% if is_project3 and page != 'project3' %}
     <div class="filter-field">
-      <label for="top_n">Corte (Top N)</label>
+      <label for="top_n">Corte</label>
       <select id="top_n" name="top_n">
         {% for n_val in top_n_options %}
           <option value="{{ n_val }}" {{ 'selected' if top_n == n_val else '' }}>Top {{ n_val }}</option>
         {% endfor %}
       </select>
     </div>
+  {% else %}
+    <input type="hidden" name="top_n" value="{{ top_n }}">
+  {% endif %}
+  {% if is_project3 %}
     <div class="filter-field">
-      <label for="leakage_mode">Tratamento de vazamento</label>
+      <label for="leakage_mode">Vazamento</label>
       <select id="leakage_mode" name="vazamento">
-        <option value="sem_vazamento" {{ 'selected' if leakage_mode == 'sem_vazamento' else '' }}>Excluir identidades exatas (recomendado)</option>
-        <option value="exploratorio" {{ 'selected' if leakage_mode == 'exploratorio' else '' }}>Manter todas (modo exploratório)</option>
+        <option value="sem_vazamento" {{ 'selected' if leakage_mode == 'sem_vazamento' else '' }}>Remover (recomendado)</option>
+        <option value="exploratorio" {{ 'selected' if leakage_mode == 'exploratorio' else '' }}>Manter (exploratório)</option>
       </select>
     </div>
   {% else %}
-    <input type="hidden" name="tecnica" value="{{ technique }}">
-    <input type="hidden" name="top_n" value="{{ top_n }}">
     <input type="hidden" name="vazamento" value="{{ leakage_mode }}">
+  {% endif %}
+  {% if page == 'hybrid_ranking' %}
+    <fieldset class="filter-choices">
+      <legend>Técnicas combinadas no ranking híbrido</legend>
+      {% for key, label in hybrid_techniques.items() %}
+        <label class="choice-chip">
+          <input type="checkbox" name="hibrido" value="{{ key }}" {{ 'checked' if key in hybrid_methods else '' }}>
+          <span>{{ label }}</span>
+        </label>
+      {% endfor %}
+    </fieldset>
+  {% elif not hybrid_is_default %}
+    {% for key in hybrid_methods %}
+      <input type="hidden" name="hibrido" value="{{ key }}">
+    {% endfor %}
   {% endif %}
 
   {% if page in ['clustering_part1', 'clustering_part2', 'clustering_part3'] %}

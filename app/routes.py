@@ -25,7 +25,6 @@ from app.context import (
     LEAGUE_MODES,
     MEASURES,
     base_context,
-    feature_selection_context,
 )
 from app.projects.project1 import (
     comparison_context,
@@ -38,6 +37,13 @@ from app.projects.project1 import (
 )
 from app.projects.project2 import (
     clustering_part1_context, clustering_part2_context, clustering_part3_context, project2_context,
+)
+from app.projects.project3 import (
+    feature_problems_context,
+    feature_report_context,
+    feature_selection_context,
+    hybrid_ranking_context,
+    project3_context,
 )
 from config import CLUSTER_K_VALUES, CLUSTER_DBSCAN_EPS, CLUSTER_DBSCAN_MIN_SAMPLES, TEAMS, VARIABLES
 
@@ -58,6 +64,7 @@ FILTER_PARAMETERS = (
     "tecnica",
     "top_n",
     "vazamento",
+    "hibrido",
 )
 INVALID_SELECTION_MESSAGE = (
     "Seleção inválida. Confira as equipes, variáveis e parâmetros disponíveis."
@@ -84,7 +91,11 @@ PAGES = {
     "clustering_part1": ("/clustering", "Parte 1 · K-Means", clustering_part1_context),
     "clustering_part2": ("/algoritmos", "Parte 2 · 5 Algoritmos", clustering_part2_context),
     "clustering_part3": ("/liga", "Parte 3 · Todos os Times", clustering_part3_context),
-    "feature_selection": ("/selecao-variaveis", "Projeto 3 · Seleção de Variáveis", feature_selection_context),
+    "project3": ("/projeto-3", "Projeto 3", project3_context),
+    "feature_selection": ("/selecao-variaveis", "Técnicas de seleção", feature_selection_context),
+    "hybrid_ranking": ("/ranking-hibrido", "Ranking híbrido", hybrid_ranking_context),
+    "feature_problems": ("/problemas-variaveis", "Problemas e estabilidade", feature_problems_context),
+    "feature_report": ("/relatorio-tecnico", "Relatório técnico", feature_report_context),
 }
 
 
@@ -112,15 +123,19 @@ PROJECTS = {
         ("Apresentação", ("project2",)),
         ("Clustering", ("clustering_part1", "clustering_part2", "clustering_part3")),
     )),
-    "project3": project_entry("Projeto 3", "03", "Seleção de variáveis", "Feature Selection", (
-        ("Seleção de Variáveis", ("feature_selection",)),
+    "project3": project_entry("Projeto 3", "03", "Seleção de variáveis", "Variáveis preditoras", (
+        ("Apresentação", ("project3",)),
+        ("Selecionar", ("feature_selection", "hybrid_ranking")),
+        ("Avaliar", ("feature_problems", "feature_report")),
     )),
 }
 
 
 def read_selection(page_name=None):
-    hybrid_raw = request.args.getlist("hibrido")
-    hybrid_methods = tuple(hybrid_raw) if hybrid_raw else DEFAULT_HYBRID_METHODS
+    requested_hybrid = request.args.getlist("hibrido")
+    if any(key not in HYBRID_TECHNIQUES for key in requested_hybrid):
+        abort(400, description=INVALID_SELECTION_MESSAGE)
+    hybrid_methods = tuple(key for key in HYBRID_TECHNIQUES if key in requested_hybrid) or DEFAULT_HYBRID_METHODS
 
     selection = {
         "team_id": request.args.get("time", "ambos"),
@@ -149,18 +164,13 @@ def read_selection(page_name=None):
         "leakage_mode": {"sem_vazamento", "exploratorio"},
     }
 
-    # Projeto 3: qualquer estatística do box score pode ser alvo. Nas demais páginas, um alvo
-    # exclusivo do Projeto 3 (vindo da navegação) volta para o padrão em vez de gerar erro.
-    if page_name == "feature_selection":
+    if page_name in PROJECTS["project3"]["pages"]:
         allowed_values["variable"] = set(MEASUREMENTS)
     elif selection["variable"] in MEASUREMENTS and selection["variable"] not in VARIABLES:
         selection["variable"] = "pontos"
 
     for field, chosen_value in selection.items():
         if chosen_value not in allowed_values[field]:
-            abort(400, description=INVALID_SELECTION_MESSAGE)
-    for h_method in hybrid_methods:
-        if h_method not in HYBRID_TECHNIQUES:
             abort(400, description=INVALID_SELECTION_MESSAGE)
 
     selection["k"] = int(selection["k"])
@@ -181,7 +191,7 @@ def render_report(page_name):
     _, page_title, build_page_context = PAGES[page_name]
 
     context = base_context(project, **read_selection(page_name))
-    if page_name == "feature_selection":
+    if page_name in PROJECTS["project3"]["pages"]:
         context["variables"] = MEASUREMENTS
     if page_name == "clustering_part3":
         context["source"] = project["league_source"]
@@ -209,7 +219,7 @@ register_page_routes()
 
 def redirect_to_full_report(section_anchor):
     active_filters = {
-        parameter: request.args[parameter]
+        parameter: request.args.getlist(parameter)
         for parameter in FILTER_PARAMETERS
         if parameter in request.args
     }

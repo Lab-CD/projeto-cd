@@ -5,6 +5,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "pvalue",
+    "short": "p-value",
     "name": "Significância Estatística (p-value)",
     "criterion": "Menor p-value (maior |t| parcial no modelo OLS)",
     "direction": "Menor p-value (maior -log10(p)) -> maior prioridade (Top 1)",

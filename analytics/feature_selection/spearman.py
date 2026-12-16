@@ -5,6 +5,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "spearman",
+    "short": "Spearman",
     "name": "Correlação de Spearman",
     "criterion": "|ρ| (magnitude da correlação monotônica por postos)",
     "direction": "Maior |ρ| -> maior prioridade (Top 1)",

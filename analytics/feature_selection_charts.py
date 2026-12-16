@@ -5,6 +5,21 @@ from analytics.charts import style_figure
 from analytics.feature_selection.hybrid import hybrid_rank_columns
 from config import TEAMS
 
+SUPERSCRIPTS = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def _decimal(value, decimals=2):
+    return f"{value:.{decimals}f}".replace(".", ",")
+
+
+def _pvalue_text(value):
+    if not np.isfinite(value):
+        return "—"
+    if value >= 0.001:
+        return f"p = {_decimal(value, 3)}"
+    mantissa, exponent = f"{max(value, 1e-300):.2e}".split("e")
+    return f"p = {mantissa.replace('.', ',')} × 10{str(int(exponent)).translate(SUPERSCRIPTS)}"
+
 
 def _banded_bar_figure(values, y_labels, bands, value_text, hover_suffix):
     """Barras horizontais divididas em séries por faixa, para que a legenda explique as cores."""
@@ -34,21 +49,20 @@ def build_technique_bar_chart(method_result, target_label, top_n=5):
     score_col = method_result["score_col"]
     key = method_result["key"]
 
-    y_labels = [f"#{int(row['Rank'])} {row['Variável']} ({row['Sigla']})" for _, row in table.iterrows()]
+    y_labels = [f"{int(row['Rank'])}º {row['Variável']} ({row['Sigla']})" for _, row in table.iterrows()]
     if key == "pvalue":
         x_values = table["-log10(p)"].to_numpy(dtype=float)
-        x_title = "−log10(p-value) (adimensional; maior = mais significativa)"
-        text_labels = [
-            f"p = {val:.2e}".replace(".", ",") if np.isfinite(val) else "—"
-            for val in table["p-value (critério)"]
-        ]
+        x_title = "−log₁₀(p-value) (adimensional; maior = mais significativa)"
+        text_labels = [_pvalue_text(val) for val in table["p-value (critério)"]]
     else:
         x_values = table[score_col].to_numpy(dtype=float)
         x_title = method_result["criterion"]
-        text_labels = [
-            f"{val:.3f}".replace(".", ",") if np.isfinite(val) else "—"
-            for val in x_values
-        ]
+        text_labels = [_decimal(val) if np.isfinite(val) else "—" for val in x_values]
+    title = (
+        f"Top {len(table)} variáveis menos redundantes · {method_result['name']} (não usa o alvo)"
+        if key == "vif"
+        else f"Top {len(table)} variáveis para prever {target_label} · {method_result['short']}"
+    )
 
     figure = go.Figure(go.Bar(
         x=x_values,
@@ -65,9 +79,9 @@ def build_technique_bar_chart(method_result, target_label, top_n=5):
 
     return style_figure(
         figure,
-        f"Top {len(table)} variáveis para prever {target_label} · {method_result['name']}",
+        title,
         x_title,
-        "Variável independente (Rank)",
+        "Variável independente (posição)",
         max(360, 140 + 36 * len(table)),
     )
 
@@ -121,8 +135,8 @@ def build_hybrid_rank_heatmap(hybrid_df, target_label, top_n=10):
 
     return style_figure(
         figure,
-        f"Consistência entre técnicas (Top {len(sub)} Híbrido) · Alvo: {target_label}",
-        "Técnica selecionada",
+        f"Posição de cada variável por técnica (Top {len(sub)} híbrido) · Alvo: {target_label}",
+        "Técnica",
         "Variável independente",
         max(390, 160 + 34 * len(sub)),
     )

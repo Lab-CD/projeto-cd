@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block heading %}Ranking híbrido{% endblock %}
+{% block description %}Combina as posições de várias técnicas para encontrar as variáveis que aparecem bem de forma consistente.{% endblock %}
+{% block content %}
+  {% set comparison = team_comparison %}
+  <section class="metrics-grid" aria-label="Resumo do ranking híbrido">
+    <article class="metric">
+      <span class="metric-label">TÉCNICAS COMBINADAS</span>
+      <strong>{{ used_hybrid_labels|length }}</strong>
+      <span>{{ used_hybrid_labels|join(' · ') }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">1º LUGAR HÍBRIDO</span>
+      <strong>{{ fs.hybrid_table.Sigla.iloc[0] }}</strong>
+      <span>{{ fs.hybrid_table['Variável'].iloc[0] }}</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">EM COMUM NO TOP {{ top_n }}</span>
+      <strong>{{ comparison.overlap|length }} de {{ top_n }}</strong>
+      <span>entre Chicago e Minnesota</span>
+    </article>
+    <article class="metric">
+      <span class="metric-label">ALERTAS VIF NO TOP {{ top_n }}</span>
+      <strong>{{ top_alerts }}</strong>
+      <span>variáveis com VIF ≥ 10</span>
+    </article>
+  </section>
+
+  <section class="panel prose">
+    <div class="panel-heading">
+      <h2>Como o ranking é calculado</h2>
+      <span class="chip">{{ scope_label }}</span>
+    </div>
+    <p>Para cada variável, calculamos a média das posições nas técnicas escolhidas nos filtros. Quem tem a menor média fica em 1º. O score converte essa média para 0–100%, em que 100% significa 1º lugar em todas.</p>
+    <code class="formula-line">Score = 100 · (p − posição média) / (p − 1), com p = {{ fs.n_candidates }} candidatas</code>
+    <p class="small-copy">O VIF não vota, porque não usa o alvo; ele aparece na coluna “Alerta VIF”.</p>
+  </section>
+
+  <section class="panel prose">
+    <h2>Top 3, Top 5 e Top 10 híbrido</h2>
+    <div class="top-lists">
+      {% for group in hybrid_top_lists %}
+        <article class="top-list">
+          <h3>Top {{ group.cut }}</h3>
+          <ol>
+            {% for item in group['items'] %}
+              <li><strong>{{ item.sigla }}</strong>{{ item.name }}</li>
+            {% endfor %}
+          </ol>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel prose">
+    <h2>Posição de cada variável em cada técnica</h2>
+    <p>Números menores são melhores. Variáveis com posições parecidas em todas as colunas são escolhas mais seguras.</p>
+    <div class="chart">{{ hybrid_heatmap_chart }}</div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Ranking híbrido completo">{{ hybrid_table }}</div>
+  </section>
+
+  <section class="panel prose">
+    <h2>As equipes precisam de variáveis diferentes?</h2>
+    <p>
+      Para prever {{ target_info.label|lower }}, o Top {{ top_n }} das duas equipes tem
+      <strong>{{ comparison.overlap|length }} variáve{{ 'l' if comparison.overlap|length == 1 else 'is' }} em comum</strong>{% if comparison.overlap %} ({{ comparison.overlap|join(', ') }}){% endif %}.
+      {% if comparison.only_bulls %}Só em Chicago: {{ comparison.only_bulls|join(', ') }}.{% endif %}
+      {% if comparison.only_wolves %}Só em Minnesota: {{ comparison.only_wolves|join(', ') }}.{% endif %}
+      {% if not comparison.only_bulls and not comparison.only_wolves %}Os conjuntos coincidem, mas a ordem e os pesos podem mudar.{% endif %}
+    </p>
+    <div class="chart">{{ team_comparison_chart }}</div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Top variáveis de cada equipe">{{ team_comparison_table }}</div>
+  </section>
+{% endblock %}

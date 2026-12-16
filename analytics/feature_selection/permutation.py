@@ -7,6 +7,7 @@ from analytics.feature_selection.common import feature_meta, rank_rows_dataframe
 
 METHOD_INFO = {
     "key": "permutation",
+    "short": "Permutação",
     "name": "Permutation Importance (validação cruzada)",
     "criterion": "Queda média do R² fora da amostra ao embaralhar a variável",
     "direction": "Maior queda de R² -> maior prioridade (Top 1)",
